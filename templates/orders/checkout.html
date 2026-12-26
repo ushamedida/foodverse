@@ -1,0 +1,342 @@
+{% extends 'base.html' %}
+{% block title %}Checkout — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <h1 class="font-display mb-4">Checkout</h1>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <form method="post" id="checkoutForm">
+        {% csrf_token %}
+
+        <!-- 1. Order Type -->
+        <div class="fv-card p-4 mb-4">
+          <h5 class="fw-bold mb-3"><span class="badge bg-dark rounded-circle me-2">1</span>Fulfillment Method</h5>
+          <div class="row g-3">
+            <div class="col-6 {% if active_table %}col-md-4{% endif %}">
+              <input type="radio" class="btn-check" name="order_type" id="typeDelivery" value="DELIVERY" {% if not active_table %}checked{% endif %}>
+              <label class="btn btn-outline-warning text-dark w-100 p-3 rounded-3 text-start h-100" for="typeDelivery">
+                <div class="fw-bold"><i class="bi bi-bicycle me-2"></i>Home Delivery</div>
+                <div class="small text-muted">Est. {{ restaurant.estimated_prep_minutes|add:15 }} min • ₹{{ delivery_totals.delivery_fee }} fee</div>
+              </label>
+            </div>
+            <div class="col-6 {% if active_table %}col-md-4{% endif %}">
+              <input type="radio" class="btn-check" name="order_type" id="typePickup" value="PICKUP">
+              <label class="btn btn-outline-warning text-dark w-100 p-3 rounded-3 text-start h-100" for="typePickup">
+                <div class="fw-bold"><i class="bi bi-shop me-2"></i>Self Pickup</div>
+                <div class="small text-muted">Est. {{ restaurant.estimated_prep_minutes }} min • Free</div>
+              </label>
+            </div>
+            {% if active_table %}
+              <div class="col-12 col-md-4">
+                <input type="radio" class="btn-check" name="order_type" id="typeDineIn" value="DINE_IN" checked>
+                <label class="btn btn-outline-dark text-dark w-100 p-3 rounded-3 text-start h-100" for="typeDineIn">
+                  <div class="fw-bold"><i class="bi bi-qr-code-scan text-warning me-2"></i>Dine-In ({{ active_table.table_number }})</div>
+                  <div class="small text-muted">{{ active_table.label }} • Free</div>
+                </label>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 2. Delivery Address -->
+        <div class="fv-card p-4 mb-4" id="deliveryAddressSection">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0"><span class="badge bg-dark rounded-circle me-2">2</span>Delivery Address</h5>
+            <button type="button" class="btn btn-sm btn-fv-outline" data-bs-toggle="modal" data-bs-target="#addAddressModal">
+              <i class="bi bi-plus-lg me-1"></i>New Address
+            </button>
+          </div>
+          {% if addresses %}
+            <div class="d-flex flex-column gap-2">
+              {% for addr in addresses %}
+                <label class="border rounded-3 p-3 d-flex gap-3 align-items-start cursor-pointer">
+                  <input type="radio" name="address_id" value="{{ addr.id }}" class="form-check-input mt-1" {% if addr.is_default or forloop.first %}checked{% endif %}>
+                  <div>
+                    <div class="fw-bold small">{{ addr.get_label_display }} — {{ addr.recipient_name }}</div>
+                    <div class="small text-muted">{{ addr.formatted }}</div>
+                    <div class="small text-muted"><i class="bi bi-telephone me-1"></i>{{ addr.phone }}</div>
+                  </div>
+                </label>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="alert alert-warning small mb-0">
+              No saved addresses yet. Click <strong>+ New Address</strong> above to add one for Home Delivery.
+            </div>
+          {% endif %}
+        </div>
+
+        <!-- Contact & Notes -->
+        <div class="fv-card p-4 mb-4">
+          <h5 class="fw-bold mb-3"><span class="badge bg-dark rounded-circle me-2">3</span>Contact & Kitchen Notes</h5>
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <label class="form-label small fw-semibold">Contact Name</label>
+              <input type="text" name="contact_name" class="form-control" value="{{ user.get_full_name|default:user.username }}">
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small fw-semibold">Phone Number</label>
+              <input type="text" name="contact_phone" class="form-control" value="{{ user.phone }}" placeholder="+91 98765 43210">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Delivery / Cooking Instructions (Optional)</label>
+              <textarea name="customer_notes" rows="2" class="form-control" placeholder="Ring doorbell, include cutlery, mild spice..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Time2Eat Schedule Option (Module 4) -->
+        <div class="fv-card p-4 mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0"><i class="bi bi-alarm text-primary me-2"></i>When Do You Want It? (Time2Eat)</h5>
+            <span class="badge bg-primary-subtle text-primary">Smart Schedule</span>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <input type="radio" class="btn-check" name="schedule_mode" id="modeNow" value="NOW" {% if not schedule_mode %}checked{% endif %}>
+              <label class="btn btn-outline-primary text-dark w-100 p-2 rounded-3 fw-semibold" for="modeNow">Order Now (ASAP)</label>
+            </div>
+            <div class="col-6">
+              <input type="radio" class="btn-check" name="schedule_mode" id="modeScheduled" value="SCHEDULED" {% if schedule_mode %}checked{% endif %}>
+              <label class="btn btn-outline-primary text-dark w-100 p-2 rounded-3 fw-semibold" for="modeScheduled">Schedule Ahead</label>
+            </div>
+          </div>
+          <div id="scheduleFields" class="{% if not schedule_mode %}d-none{% endif %}">
+            <div class="row g-2">
+              <div class="col-sm-5">
+                <label class="form-label small fw-semibold">Date</label>
+                <select name="scheduled_date" id="scheduledDateSelect" class="form-select">
+                  {% for d in date_options %}
+                    <option value="{{ d|date:'Y-m-d' }}" {% if d == selected_date %}selected{% endif %}>{{ d|date:"D, M d" }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-sm-7">
+                <label class="form-label small fw-semibold">Time Slot</label>
+                <select name="time_slot_id" id="timeSlotSelect" class="form-select">
+                  {% for s in today_slots %}
+                    <option value="{{ s.id }}" {% if not s.is_available %}disabled{% endif %} {% if s.id|stringformat:'s' == selected_slot_id %}selected{% endif %}>
+                      {{ s.label }} {% if s.is_available %}({{ s.remaining }} left){% else %}— {{ s.reason }}{% endif %}
+                    </option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RewardLoop Coupons & Points Redemption (Module 11) -->
+        <div class="fv-card p-4 mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0"><i class="bi bi-award-fill text-warning me-2"></i>RewardLoop & Coupons</h5>
+            <span class="badge bg-warning-subtle text-dark border">{{ loyalty_account.get_tier_display }} • {{ loyalty_account.points_balance }} pts</span>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-7">
+              <label class="form-label small fw-semibold">Promo Coupon Code</label>
+              <div class="input-group">
+                <input type="text" name="coupon_code" id="couponCodeInput" class="form-control text-uppercase" placeholder="e.g., WELCOME10">
+                <button type="button" class="btn btn-dark" id="applyCouponBtn">Verify</button>
+              </div>
+              <div id="couponFeedback" class="small mt-1"></div>
+              {% if available_coupons %}
+                <div class="d-flex flex-wrap gap-1 mt-2">
+                  {% for c in available_coupons %}
+                    <button type="button" class="btn btn-sm btn-light border rounded-pill py-0 px-2 small coupon-chip" data-code="{{ c.code }}">
+                      <code>{{ c.code }}</code> (min ₹{{ c.min_order_amount|floatformat:0 }})
+                    </button>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </div>
+            <div class="col-md-5">
+              <label class="form-label small fw-semibold">Redeem Points (Max {{ max_redeem_points }})</label>
+              <input type="number" name="redeem_points" min="0" max="{{ max_redeem_points }}" value="0" class="form-control" {% if max_redeem_points == 0 %}disabled{% endif %}>
+              <div class="form-text small">1 pt = ₹1 (up to 25% of subtotal)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Payment Method -->
+        <div class="fv-card p-4 mb-4">
+          <h5 class="fw-bold mb-3"><span class="badge bg-dark rounded-circle me-2">4</span>Payment Method</h5>
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <input type="radio" class="btn-check" name="payment_method" id="payOnline" value="ONLINE" checked>
+              <label class="btn btn-outline-success text-dark w-100 p-3 rounded-3 text-start h-100" for="payOnline">
+                <div class="fw-bold"><i class="bi bi-credit-card-2-front me-2"></i>Online Payment</div>
+                <div class="small text-muted">UPI / Card / NetBanking (Sandbox Test)</div>
+              </label>
+            </div>
+            <div class="col-sm-6">
+              <input type="radio" class="btn-check" name="payment_method" id="payCod" value="COD">
+              <label class="btn btn-outline-success text-dark w-100 p-3 rounded-3 text-start h-100" for="payCod">
+                <div class="fw-bold"><i class="bi bi-cash-stack me-2"></i>Cash on Delivery</div>
+                <div class="small text-muted">Pay when your food arrives</div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-fv btn-lg w-100 py-3">
+          Place Order • <span id="ctaTotal">₹{{ delivery_totals.total_amount }}</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- Order Summary Sidebar -->
+    <div class="col-lg-5">
+      <div class="fv-card p-4 position-sticky" style="top:90px;">
+        <h5 class="fw-bold mb-3">Order Summary ({{ items|length }} item{{ items|length|pluralize }})</h5>
+        <div class="d-flex flex-column gap-2 mb-3">
+          {% for ci in items %}
+            <div class="d-flex justify-content-between small">
+              <span><strong>{{ ci.quantity }}×</strong> {{ ci.menu_item.name }}</span>
+              <span class="fw-semibold">₹{{ ci.line_total }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        <hr>
+        <div class="d-flex justify-content-between small mb-2">
+          <span class="text-muted">Subtotal</span>
+          <span>₹{{ delivery_totals.subtotal }}</span>
+        </div>
+        <div class="d-flex justify-content-between small mb-2">
+          <span class="text-muted">GST ({{ delivery_totals.tax_rate_percent }}%)</span>
+          <span>₹{{ delivery_totals.tax_amount }}</span>
+        </div>
+        <div class="d-flex justify-content-between small mb-2">
+          <span class="text-muted">Delivery Fee</span>
+          <span id="summaryDeliveryFee">{% if delivery_totals.delivery_fee == 0 %}FREE{% else %}₹{{ delivery_totals.delivery_fee }}{% endif %}</span>
+        </div>
+        <hr>
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="fw-bold fs-5">To Pay</span>
+          <span class="fw-extrabold fs-4" id="summaryTotal">₹{{ delivery_totals.total_amount }}</span>
+        </div>
+        <div class="mt-3 p-3 rounded-3 bg-light small text-muted">
+          <i class="bi bi-lock-fill text-success me-1"></i>
+          All amounts, taxes, and fees are strictly recomputed on the server when you click Place Order.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Address Modal -->
+<div class="modal fade" id="addAddressModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">Add Delivery Address</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_address">
+        <div class="modal-body">
+          <div class="row g-2">
+            <div class="col-4"><label class="form-label small">Label</label>{{ address_form.label }}</div>
+            <div class="col-8"><label class="form-label small">Recipient *</label>{{ address_form.recipient_name }}</div>
+            <div class="col-12"><label class="form-label small">Phone *</label>{{ address_form.phone }}</div>
+            <div class="col-12"><label class="form-label small">Address Line 1 *</label>{{ address_form.address_line1 }}</div>
+            <div class="col-6"><label class="form-label small">Line 2</label>{{ address_form.address_line2 }}</div>
+            <div class="col-6"><label class="form-label small">Landmark</label>{{ address_form.landmark }}</div>
+            <div class="col-4"><label class="form-label small">City *</label>{{ address_form.city }}</div>
+            <div class="col-4"><label class="form-label small">State *</label>{{ address_form.state }}</div>
+            <div class="col-4"><label class="form-label small">Pincode *</label>{{ address_form.pincode }}</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-fv">Save Address</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const deliveryFeeText = "{% if delivery_totals.delivery_fee == 0 %}FREE{% else %}₹{{ delivery_totals.delivery_fee }}{% endif %}";
+  const deliveryTotalText = "₹{{ delivery_totals.total_amount }}";
+  const pickupTotalText = "₹{{ pickup_totals.total_amount }}";
+
+  function syncFulfillmentUI() {
+    const isDelivery = document.getElementById('typeDelivery').checked;
+    const isDineIn = document.getElementById('typeDineIn') && document.getElementById('typeDineIn').checked;
+    document.getElementById('deliveryAddressSection').classList.toggle('d-none', !isDelivery);
+    document.getElementById('summaryDeliveryFee').textContent = isDelivery ? deliveryFeeText : (isDineIn ? 'FREE (Dine-In)' : 'FREE (Pickup)');
+    document.getElementById('summaryTotal').textContent = isDelivery ? deliveryTotalText : pickupTotalText;
+    document.getElementById('ctaTotal').textContent = isDelivery ? deliveryTotalText : pickupTotalText;
+  }
+  document.getElementById('typeDelivery').addEventListener('change', syncFulfillmentUI);
+  document.getElementById('typePickup').addEventListener('change', syncFulfillmentUI);
+  if (document.getElementById('typeDineIn')) {
+    document.getElementById('typeDineIn').addEventListener('change', syncFulfillmentUI);
+  }
+  syncFulfillmentUI();
+
+  // Time2Eat live slot loader
+  const modeNow = document.getElementById('modeNow');
+  const modeSched = document.getElementById('modeScheduled');
+  const schedFields = document.getElementById('scheduleFields');
+  const dateSel = document.getElementById('scheduledDateSelect');
+  const slotSel = document.getElementById('timeSlotSelect');
+
+  function toggleSchedule() {
+    schedFields.classList.toggle('d-none', !modeSched.checked);
+  }
+  async function loadSlots() {
+    const otype = document.getElementById('typeDelivery').checked ? 'DELIVERY' : 'PICKUP';
+    const d = dateSel.value;
+    try {
+      const res = await fetch(`/api/v1/discovery/time2eat/slots/?date=${d}&order_type=${otype}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      slotSel.innerHTML = data.slots.map(s =>
+        `<option value="${s.id}" ${s.is_available ? '' : 'disabled'}>${s.label} ${s.is_available ? '(' + s.remaining + ' left)' : '— ' + s.reason}</option>`
+      ).join('');
+    } catch (_) {}
+  }
+  modeNow.addEventListener('change', toggleSchedule);
+  modeSched.addEventListener('change', () => { toggleSchedule(); loadSlots(); });
+  dateSel.addEventListener('change', loadSlots);
+  document.getElementById('typeDelivery').addEventListener('change', loadSlots);
+  document.getElementById('typePickup').addEventListener('change', loadSlots);
+
+  // RewardLoop coupon live server-side verification
+  document.querySelectorAll('.coupon-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('couponCodeInput').value = btn.dataset.code;
+      document.getElementById('applyCouponBtn').click();
+    });
+  });
+  const applyBtn = document.getElementById('applyCouponBtn');
+  if (applyBtn) {
+    applyBtn.addEventListener('click', async () => {
+      const code = document.getElementById('couponCodeInput').value.trim();
+      const fb = document.getElementById('couponFeedback');
+      if (!code) { fb.innerHTML = ''; return; }
+      try {
+        const res = await fetch('/api/v1/loyalty/coupons/validate/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.FOODVERSE.csrfToken() },
+          body: JSON.stringify({ code })
+        });
+        const data = await res.json();
+        if (res.ok && data.valid) {
+          fb.innerHTML = `<span class="text-success fw-semibold"><i class="bi bi-check-circle me-1"></i>${data.code} applied! Saves ₹${data.discount_amount} (validated at checkout).</span>`;
+        } else {
+          fb.innerHTML = `<span class="text-danger"><i class="bi bi-x-circle me-1"></i>${data.detail || 'Invalid coupon.'}</span>`;
+        }
+      } catch (_) {
+        fb.innerHTML = '<span class="text-danger">Could not verify coupon right now.</span>';
+      }
+    });
+  }
+</script>
+{% endblock %}

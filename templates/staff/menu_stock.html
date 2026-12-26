@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}Menu Stock Control — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <a href="{% url 'staff:dashboard' %}" class="small text-decoration-none text-muted"><i class="bi bi-arrow-left me-1"></i>Back to Order Console</a>
+      <h1 class="font-display mb-0 mt-1">Menu Stock Availability</h1>
+    </div>
+  </div>
+
+  <div class="fv-card overflow-hidden">
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Dish</th>
+            <th>Category</th>
+            <th>Type</th>
+            <th>Price</th>
+            <th>Status</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+            <tr>
+              <td class="fw-semibold">{{ item.name }}</td>
+              <td class="small text-muted">{{ item.category.name }}</td>
+              <td><span class="diet-dot {% if item.dietary_type == 'NON_VEG' %}non-veg{% elif item.dietary_type == 'EGG' %}egg{% endif %}"></span></td>
+              <td class="fw-bold">₹{{ item.price }}</td>
+              <td>
+                {% if item.is_available %}
+                  <span class="badge bg-success">Available</span>
+                {% else %}
+                  <span class="badge bg-danger">Sold Out</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <form method="post" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="item_id" value="{{ item.id }}">
+                  <button class="btn btn-sm {% if item.is_available %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                    {% if item.is_available %}Mark Sold Out{% else %}Mark Available{% endif %}
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

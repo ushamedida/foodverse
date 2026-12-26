@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}FoodBot — AI Food Assistant | {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5" style="max-width: 860px;">
+  <div class="text-center mb-4">
+    <span class="badge bg-dark text-warning rounded-pill px-3 py-2 mb-2"><i class="bi bi-robot me-1"></i>SMART MODULE 7 • LIVE MENU AI</span>
+    <h1 class="font-display mb-1">Ask FoodBot</h1>
+    <p class="text-muted small mb-0">Powered by our live kitchen menu, FoodDNA nutrition profiles, FoodRescue deals, and your TasteProfile.</p>
+  </div>
+
+  <div class="fv-card overflow-hidden">
+    <div id="fbPageLog" class="p-4 d-flex flex-column gap-3" style="height:440px;overflow-y:auto;background:#fffaf3;">
+      <div class="p-3 rounded-4 bg-white border shadow-sm align-self-start" style="max-width:85%;">
+        <div class="fw-bold small text-warning mb-1"><i class="bi bi-robot me-1"></i>FoodBot</div>
+        <div class="small">Namaste! Ask me anything about our live menu — try <em>"veg dinner under 300"</em>, <em>"high protein dishes"</em>, <em>"dairy-free options"</em>, or <em>"FoodRescue deals"</em>!</div>
+      </div>
+      {% for m in recent_messages %}
+        <div class="p-3 rounded-4 shadow-sm {% if m.sender == 'USER' %}bg-dark text-white align-self-end{% else %}bg-white border align-self-start{% endif %}" style="max-width:85%;">
+          <div class="small">{{ m.message|linebreaksbr }}</div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <!-- Quick Prompt Chips -->
+    <div class="px-3 py-2 bg-light border-top d-flex gap-2 overflow-auto">
+      <button type="button" class="btn btn-sm btn-white border rounded-pill flex-shrink-0 fb-quick-btn">Veg dishes under 300</button>
+      <button type="button" class="btn btn-sm btn-white border rounded-pill flex-shrink-0 fb-quick-btn">High protein chicken</button>
+      <button type="button" class="btn btn-sm btn-white border rounded-pill flex-shrink-0 fb-quick-btn">FoodRescue deals</button>
+      <button type="button" class="btn btn-sm btn-white border rounded-pill flex-shrink-0 fb-quick-btn">Dairy-free options</button>
+      <button type="button" class="btn btn-sm btn-white border rounded-pill flex-shrink-0 fb-quick-btn">Hours & delivery fee</button>
+    </div>
+
+    <form id="fbPageForm" class="p-3 bg-white border-top d-flex gap-2">
+      <input type="text" id="fbPageInput" class="form-control form-control-lg" placeholder="Ask FoodBot for dish ideas, nutrition, or deals..." required>
+      <button type="submit" class="btn btn-fv px-4"><i class="bi bi-send-fill"></i></button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+  let sessionId = null;
+  const log = document.getElementById('fbPageLog');
+  const input = document.getElementById('fbPageInput');
+  const form = document.getElementById('fbPageForm');
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function fmt(text) {
+    return escapeHtml(text).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\*(.*?)\*/g, '<em>$1</em>').replace(/\n/g, '<br>');
+  }
+
+  function appendMsg(sender, text, items) {
+    const wrap = document.createElement('div');
+    wrap.className = sender === 'USER'
+      ? 'p-3 rounded-4 bg-dark text-white shadow-sm align-self-end small'
+      : 'p-3 rounded-4 bg-white border shadow-sm align-self-start small';
+    wrap.style.maxWidth = '88%';
+    let html = sender === 'BOT' ? '<div class="fw-bold text-warning mb-1"><i class="bi bi-robot me-1"></i>FoodBot</div>' : '';
+    html += `<div>${fmt(text)}</div>`;
+    if (items && items.length) {
+      html += '<div class="row g-2 mt-2">';
+      items.forEach(d => {
+        html += `<div class="col-sm-6"><a href="${escapeHtml(d.url)}" class="d-flex gap-2 align-items-center p-2 border rounded-3 text-decoration-none text-dark bg-light">
+          <img src="${escapeHtml(d.image)}" style="width:46px;height:40px;object-fit:cover;border-radius:8px;" onerror="this.onerror=null;this.src='/static/img/dishes/default-dish.svg';">
+          <div class="lh-sm"><div class="fw-bold" style="font-size:0.8rem;">${escapeHtml(d.name)}</div>
+          <div class="text-muted" style="font-size:0.74rem;">₹${Math.round(Number(d.price) || 0)} • ${escapeHtml(d.spice_level)}${d.protein_g ? ' • ' + escapeHtml(d.protein_g) + 'g P' : ''}</div></div>
+        </a></div>`;
+      });
+      html += '</div>';
+    }
+    wrap.innerHTML = html;
+    log.appendChild(wrap);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  async function sendText(msg) {
+    if (!msg.trim()) return;
+    appendMsg('USER', msg);
+    input.value = '';
+    try {
+      const res = await fetch('/api/v1/experience/foodbot/chat/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.FOODVERSE.csrfToken() },
+        body: JSON.stringify({ message: msg, session_id: sessionId })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        sessionId = data.session_id;
+        appendMsg('BOT', data.reply.message, data.reply.recommended_items);
+      } else {
+        appendMsg('BOT', data.detail || 'Oops, try again.');
+      }
+    } catch (_) {
+      appendMsg('BOT', 'Could not reach FoodBot right now.');
+    }
+  }
+
+  form.addEventListener('submit', e => { e.preventDefault(); sendText(input.value); });
+  document.querySelectorAll('.fb-quick-btn').forEach(btn => btn.addEventListener('click', () => sendText(btn.textContent)));
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,103 @@
+<!-- Floating FoodBot AI Assistant Widget (Module 7) -->
+<div id="fvFoodBotWidget" class="position-fixed" style="bottom:82px;right:20px;z-index:1040;">
+  <!-- Slide-up Chat Drawer -->
+  <div id="fvBotDrawer" class="fv-card shadow-lg d-none mb-2 overflow-hidden" style="width:330px;max-width:calc(100vw - 32px);">
+    <div class="px-3 py-2 text-white d-flex justify-content-between align-items-center" style="background:linear-gradient(135deg,#181822,#2d2d44);">
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge bg-warning text-dark rounded-circle p-2"><i class="bi bi-robot"></i></span>
+        <div class="lh-sm">
+          <div class="fw-bold small">FoodBot AI</div>
+          <div style="font-size:0.68rem;" class="text-white-50">Live menu & FoodDNA guide</div>
+        </div>
+      </div>
+      <div class="d-flex gap-1">
+        <a href="{% url 'experience:foodbot' %}" class="btn btn-sm btn-link text-white p-1" title="Open Full View"><i class="bi bi-arrows-fullscreen"></i></a>
+        <button type="button" id="fvBotClose" class="btn btn-sm btn-link text-white p-1"><i class="bi bi-x-lg"></i></button>
+      </div>
+    </div>
+    <div id="fvBotLog" class="p-3 d-flex flex-column gap-2" style="height:290px;overflow-y:auto;background:#fffaf3;">
+      <div class="p-2 rounded-3 bg-white border small align-self-start">
+        Hi! Ask me for <em>"veg under 300"</em>, <em>"spicy biryani"</em>, or <em>"FoodRescue deals"</em>!
+      </div>
+    </div>
+    <form id="fvBotForm" class="p-2 bg-white border-top d-flex gap-1">
+      <input type="text" id="fvBotInput" class="form-control form-control-sm" placeholder="Ask FoodBot..." required>
+      <button type="submit" class="btn btn-fv btn-sm px-3"><i class="bi bi-send-fill"></i></button>
+    </form>
+  </div>
+
+  <!-- Floating Toggle Button -->
+  <button type="button" id="fvBotToggle" class="btn btn-dark rounded-pill shadow-lg px-3 py-2 d-flex align-items-center gap-2 ms-auto" style="border:2px solid #f48c06;">
+    <i class="bi bi-robot text-warning fs-5"></i>
+    <span class="fw-bold small d-none d-sm-inline">FoodBot</span>
+  </button>
+</div>
+
+<script>
+(function() {
+  const toggle = document.getElementById('fvBotToggle');
+  const closeBtn = document.getElementById('fvBotClose');
+  const drawer = document.getElementById('fvBotDrawer');
+  const form = document.getElementById('fvBotForm');
+  const input = document.getElementById('fvBotInput');
+  const log = document.getElementById('fvBotLog');
+  if (!toggle || !drawer) return;
+
+  let sessionId = null;
+  toggle.addEventListener('click', () => drawer.classList.toggle('d-none'));
+  closeBtn.addEventListener('click', () => drawer.classList.add('d-none'));
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function fmt(t) {
+    return escapeHtml(t).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\*(.*?)\*/g, '<em>$1</em>').replace(/\n/g, '<br>');
+  }
+
+  function push(sender, text, items) {
+    const d = document.createElement('div');
+    d.className = sender === 'USER'
+      ? 'p-2 rounded-3 bg-dark text-white small align-self-end'
+      : 'p-2 rounded-3 bg-white border small align-self-start';
+    d.style.maxWidth = '92%';
+    let html = fmt(text);
+    if (items && items.length) {
+      html += '<div class="d-flex flex-column gap-1 mt-2">';
+      items.slice(0, 3).forEach(i => {
+        html += `<a href="${escapeHtml(i.url)}" class="text-decoration-none text-dark bg-light border rounded px-2 py-1 d-flex justify-content-between" style="font-size:0.75rem;">
+          <span class="fw-semibold">${escapeHtml(i.name)}</span><span class="text-success fw-bold">₹${Math.round(Number(i.price) || 0)}</span>
+        </a>`;
+      });
+      html += '</div>';
+    }
+    d.innerHTML = html;
+    log.appendChild(d);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = input.value.trim();
+    if (!msg) return;
+    push('USER', msg);
+    input.value = '';
+    try {
+      const res = await fetch('/api/v1/experience/foodbot/chat/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.FOODVERSE.csrfToken() },
+        body: JSON.stringify({ message: msg, session_id: sessionId })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        sessionId = data.session_id;
+        push('BOT', data.reply.message, data.reply.recommended_items);
+      } else {
+        push('BOT', data.detail || 'Try asking another question.');
+      }
+    } catch (_) {
+      push('BOT', 'Network error — please try again.');
+    }
+  });
+})();
+</script>

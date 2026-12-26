@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+{% block title %}Time2Eat — Scheduled Ordering | {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5" style="max-width: 920px;">
+  <div class="text-center mb-4">
+    <span class="badge bg-primary rounded-pill px-3 py-2 mb-2"><i class="bi bi-alarm me-1"></i>SMART MODULE 4</span>
+    <h1 class="font-display display-5 mb-2">Time2Eat — Schedule Ahead</h1>
+    <p class="text-muted mb-0">Reserve a pickup or delivery time slot up to 7 days in advance. We'll time our kitchen perfectly and notify you the moment it's <strong>Ready</strong>.</p>
+  </div>
+
+  <!-- Date & Order Type Switcher -->
+  <div class="fv-card p-3 p-md-4 mb-4">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Choose Date</label>
+        <div class="d-flex gap-2 overflow-auto pb-1">
+          {% for d in date_options %}
+            <a href="?date={{ d|date:'Y-m-d' }}&order_type={{ order_type }}"
+               class="btn btn-sm flex-shrink-0 rounded-3 px-3 py-2 {% if d == selected_date %}btn-fv{% else %}btn-light border{% endif %}">
+              <div class="fw-bold">{{ d|date:"D" }}</div>
+              <div style="font-size:0.75rem;">{{ d|date:"M d" }}</div>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="col-md-6 text-md-end">
+        <label class="form-label small fw-semibold d-block">Fulfillment</label>
+        <div class="btn-group">
+          <a href="?date={{ selected_date|date:'Y-m-d' }}&order_type=DELIVERY" class="btn {% if order_type == 'DELIVERY' %}btn-dark{% else %}btn-outline-dark{% endif %}">
+            <i class="bi bi-bicycle me-1"></i>Delivery
+          </a>
+          <a href="?date={{ selected_date|date:'Y-m-d' }}&order_type=PICKUP" class="btn {% if order_type == 'PICKUP' %}btn-dark{% else %}btn-outline-dark{% endif %}">
+            <i class="bi bi-shop me-1"></i>Self Pickup
+          </a>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Available Slots Grid -->
+  <h5 class="fw-bold mb-3">Time Slots for {{ selected_date|date:"l, M d" }}</h5>
+  <div class="row g-3 mb-5">
+    {% for s in slots %}
+      <div class="col-sm-6 col-md-4">
+        <div class="fv-card p-3 h-100 {% if not s.is_available %}opacity-50{% endif %}">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold"><i class="bi bi-clock text-warning me-1"></i>{{ s.label }}</span>
+            {% if s.is_available %}
+              <span class="badge bg-success-subtle text-success">{{ s.remaining }} left</span>
+            {% else %}
+              <span class="badge bg-secondary">{{ s.reason }}</span>
+            {% endif %}
+          </div>
+          {% if s.is_available %}
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+              <input type="hidden" name="slot_id" value="{{ s.id }}">
+              <button type="submit" class="btn btn-fv btn-sm w-100">Reserve This Slot</button>
+            </form>
+          {% else %}
+            <button class="btn btn-light btn-sm w-100" disabled>Unavailable</button>
+          {% endif %}
+        </div>
+      </div>
+    {% empty %}
+      <div class="col-12">
+        <div class="fv-card p-4 text-center text-muted">No time slots configured for this date.</div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Upcoming Scheduled Orders -->
+  {% if scheduled_orders %}
+    <h5 class="fw-bold mb-3"><i class="bi bi-calendar-check text-primary me-2"></i>Your Scheduled Orders</h5>
+    <div class="d-flex flex-column gap-2">
+      {% for o in scheduled_orders %}
+        <a href="{% url 'orders:order_detail' order_number=o.order_number %}" class="fv-card p-3 d-flex justify-content-between align-items-center text-decoration-none text-dark">
+          <div>
+            <strong>#{{ o.order_number }}</strong>
+            <span class="badge bg-primary-subtle text-primary ms-2">{{ o.time_slot_label_snapshot }}</span>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="fw-bold">₹{{ o.total_amount }}</span>
+            {% include 'includes/_status_badge.html' with status=o.status %}
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

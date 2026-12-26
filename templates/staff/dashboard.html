@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+{% block title %}Staff Order Console — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-lg-5 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <span class="badge bg-dark text-warning rounded-pill px-3 py-1 mb-1"><i class="bi bi-shield-lock me-1"></i>STAFF CONSOLE</span>
+      <h1 class="font-display mb-0">Kitchen & Order Processing</h1>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <form method="post" action="{% url 'staff:toggle_accepting' %}">
+        {% csrf_token %}
+        <button class="btn {% if restaurant.is_accepting_orders %}btn-success{% else %}btn-danger{% endif %} rounded-pill px-3">
+          <i class="bi bi-power me-1"></i>
+          {% if restaurant.is_accepting_orders %}Accepting Orders{% else %}Orders Paused{% endif %}
+        </button>
+      </form>
+      <a href="{% url 'staff:menu_stock' %}" class="btn btn-fv-outline rounded-pill px-3"><i class="bi bi-toggle-on me-1"></i>Menu Stock</a>
+      <a href="{% url 'staff:food_rescue' %}" class="btn btn-outline-success rounded-pill px-3 fw-semibold"><i class="bi bi-recycle me-1"></i>FoodRescue</a>
+      <a href="{% url 'staff:bookings' %}" class="btn btn-outline-primary rounded-pill px-3 fw-semibold"><i class="bi bi-calendar2-check me-1"></i>Bookings & QR</a>
+      <a href="{% url 'staff:tickets' %}" class="btn btn-light border rounded-pill px-3">
+        <i class="bi bi-headset me-1"></i>Tickets {% if stats.open_tickets > 0 %}<span class="badge bg-danger ms-1">{{ stats.open_tickets }}</span>{% endif %}
+      </a>
+      <button onclick="window.location.reload()" class="btn btn-dark rounded-pill px-3"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+    </div>
+  </div>
+
+  <!-- Stats Strip -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-2">
+      <div class="fv-stat-card">
+        <div class="small text-muted">New / Placed</div>
+        <div class="fs-3 fw-bold text-warning">{{ stats.new_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-2">
+      <div class="fv-stat-card">
+        <div class="small text-muted">In Kitchen</div>
+        <div class="fs-3 fw-bold" style="color:#e85d04;">{{ stats.kitchen_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-2">
+      <div class="fv-stat-card">
+        <div class="small text-muted">Ready / Out</div>
+        <div class="fs-3 fw-bold text-success">{{ stats.ready_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="fv-stat-card">
+        <div class="small text-muted">Today's Orders</div>
+        <div class="fs-3 fw-bold">{{ stats.today_count }}</div>
+      </div>
+    </div>
+    <div class="col-12 col-lg-3">
+      <div class="fv-stat-card">
+        <div class="small text-muted">Today's Revenue</div>
+        <div class="fs-3 fw-bold text-success">₹{{ stats.today_revenue|floatformat:0 }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter Tabs + Phase 2/4 Smart Console Ready Tabs -->
+  <ul class="nav nav-pills gap-2 mb-4 flex-wrap">
+    <li class="nav-item"><a href="?status=ACTIVE" class="nav-link rounded-pill {% if status_filter == 'ACTIVE' %}active bg-dark{% else %}bg-white border text-dark{% endif %}">Active Queue</a></li>
+    <li class="nav-item"><a href="?status=PLACED" class="nav-link rounded-pill {% if status_filter == 'PLACED' %}active bg-warning text-dark{% else %}bg-white border text-dark{% endif %}">Placed</a></li>
+    <li class="nav-item"><a href="?status=PREPARING" class="nav-link rounded-pill {% if status_filter == 'PREPARING' %}active bg-danger{% else %}bg-white border text-dark{% endif %}">Preparing</a></li>
+    <li class="nav-item"><a href="?status=READY" class="nav-link rounded-pill {% if status_filter == 'READY' %}active bg-success{% else %}bg-white border text-dark{% endif %}">Ready</a></li>
+    <li class="nav-item"><a href="?status=COMPLETED" class="nav-link rounded-pill {% if status_filter == 'COMPLETED' %}active bg-secondary{% else %}bg-white border text-dark{% endif %}">Completed</a></li>
+    <li class="nav-item"><a href="?status=ALL" class="nav-link rounded-pill {% if status_filter == 'ALL' %}active bg-dark{% else %}bg-white border text-dark{% endif %}">All Orders</a></li>
+    <li class="nav-item ms-lg-auto"><a href="{% url 'staff:food_rescue' %}" class="nav-link rounded-pill bg-success-subtle text-success fw-semibold"><i class="bi bi-recycle me-1"></i>FoodRescue</a></li>
+    <li class="nav-item"><a href="{% url 'staff:bookings' %}" class="nav-link rounded-pill bg-primary-subtle text-primary fw-semibold"><i class="bi bi-calendar2-check me-1"></i>Bookings & QR</a></li>
+  </ul>
+
+  <!-- Order Queue Cards -->
+  <div class="row g-3">
+    {% for card in order_cards %}
+      {% with o=card.order %}
+        <div class="col-md-6 col-xl-4">
+          <div class="fv-card fv-order-ticket status-{{ o.status }} p-3 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+              <div>
+                <a href="{% url 'orders:order_detail' order_number=o.order_number %}" class="fw-bold fs-5 text-dark text-decoration-none">#{{ o.order_number }}</a>
+                <div class="small text-muted">{{ o.created_at|date:"g:i A" }} ({{ o.created_at|timesince }} ago)</div>
+              </div>
+              {% include 'includes/_status_badge.html' with status=o.status %}
+            </div>
+
+            <div class="small mb-2">
+              <span class="badge bg-light text-dark border">{{ o.get_order_type_display }}</span>
+              {% if o.table_label_snapshot %}
+                <span class="badge bg-dark text-warning"><i class="bi bi-qr-code-scan me-1"></i>{{ o.table_label_snapshot }}</span>
+              {% endif %}
+              {% if o.is_scheduled %}
+                <span class="badge bg-primary"><i class="bi bi-alarm me-1"></i>{{ o.time_slot_label_snapshot }}</span>
+              {% endif %}
+              <span class="badge {% if o.payment_status == 'PAID' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                {{ o.get_payment_method_display }}: {{ o.get_payment_status_display }}
+              </span>
+              <span class="fw-bold float-end">₹{{ o.total_amount }}</span>
+            </div>
+
+            <div class="bg-light rounded-3 p-2 mb-2 small">
+              {% for oi in o.items.all %}
+                <div class="d-flex justify-content-between">
+                  <span><strong>{{ oi.quantity }}×</strong> {{ oi.item_name_snapshot }}</span>
+                  <span class="text-muted">₹{{ oi.line_total }}</span>
+                </div>
+                {% if oi.customization_summary %}
+                  <div class="text-primary ps-3 small">⚙ {{ oi.customization_summary }}</div>
+                {% endif %}
+                {% if oi.special_instructions %}
+                  <div class="text-danger ps-3 fst-italic">↳ {{ oi.special_instructions }}</div>
+                {% endif %}
+              {% endfor %}
+            </div>
+
+            <div class="small text-muted mb-2">
+              <div><i class="bi bi-person me-1"></i>{{ o.contact_name }} • {{ o.contact_phone }}</div>
+              {% if o.delivery_address_snapshot %}
+                <div><i class="bi bi-geo-alt me-1"></i>{{ o.delivery_address_snapshot|truncatechars:85 }}</div>
+              {% endif %}
+              {% if o.customer_notes %}
+                <div class="text-warning-emphasis mt-1"><strong>Note:</strong> {{ o.customer_notes }}</div>
+              {% endif %}
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mt-auto pt-2 border-top d-flex flex-wrap gap-2">
+              {% for next_code, next_label in card.next_actions %}
+                {% if next_code == 'REJECTED' %}
+                  <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal{{ o.id }}">Reject</button>
+                {% else %}
+                  <form method="post" action="{% url 'staff:update_order_status' order_number=o.order_number %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="status" value="{{ next_code }}">
+                    <button type="submit" class="btn {% if next_code == 'CONFIRMED' %}btn-primary{% elif next_code == 'PREPARING' %}btn-fv{% elif next_code == 'READY' or next_code == 'COMPLETED' %}btn-success{% else %}btn-info{% endif %} btn-sm fw-semibold">
+                      Move to {{ next_label }}
+                    </button>
+                  </form>
+                {% endif %}
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Reject Reason Modal -->
+        <div class="modal fade" id="rejectModal{{ o.id }}" tabindex="-1">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4">
+              <div class="modal-header">
+                <h5 class="modal-title fw-bold">Reject Order #{{ o.order_number }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <form method="post" action="{% url 'staff:update_order_status' order_number=o.order_number %}">
+                {% csrf_token %}
+                <input type="hidden" name="status" value="REJECTED">
+                <div class="modal-body">
+                  <label class="form-label small fw-semibold">Reason (visible to customer)</label>
+                  <input type="text" name="rejection_reason" class="form-control" placeholder="e.g., Ingredient out of stock / Outside delivery radius" required>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                  <button type="submit" class="btn btn-danger">Confirm Reject</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      {% endwith %}
+    {% empty %}
+      <div class="col-12">
+        <div class="fv-card p-5 text-center text-muted">
+          <i class="bi bi-check2-circle display-4 text-success"></i>
+          <h4 class="mt-2 fw-bold text-dark">All clear!</h4>
+          <p class="small mb-0">No orders in this queue right now.</p>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Auto-refresh active kitchen queue every 20s
+  {% if status_filter == 'ACTIVE' or status_filter == 'PLACED' %}
+    setTimeout(() => window.location.reload(), 20000);
+  {% endif %}
+</script>
+{% endblock %}

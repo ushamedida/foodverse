@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+{% block title %}MealPass — Meal Subscriptions | {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <div class="rounded-4 p-4 p-lg-5 text-white mb-5" style="background: linear-gradient(135deg, #0f766e, #0284c7);">
+    <span class="badge bg-warning text-dark rounded-pill px-3 py-1 mb-2 fw-bold"><i class="bi bi-calendar-heart me-1"></i>SMART MODULE 12 • MEALPASS</span>
+    <h1 class="font-display display-5 mb-2">MealPass — Smart Home-Style Subscriptions</h1>
+    <p class="mb-0 text-white-50">Chef-crafted weekly & monthly meal plans delivered on your schedule. Pause or resume anytime with zero wasted meals.</p>
+  </div>
+
+  <!-- Plan Cards -->
+  <div class="row g-4 mb-5">
+    {% for plan in plans %}
+      <div class="col-md-6 col-lg-4">
+        <div class="fv-card p-4 h-100 d-flex flex-column">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-primary-subtle text-primary rounded-pill">{{ plan.get_duration_type_display }}</span>
+            <span class="badge bg-light text-dark border">{{ plan.get_dietary_type_display }}</span>
+          </div>
+          <h4 class="font-display mb-1">{{ plan.name }}</h4>
+          <p class="small text-muted mb-3">{{ plan.description }}</p>
+
+          <div class="p-3 rounded-3 bg-light border mb-3">
+            <div class="d-flex justify-content-between align-items-baseline">
+              <span class="h3 fw-bold mb-0">₹{{ plan.price|floatformat:0 }}</span>
+              <span class="small text-success fw-bold">~₹{{ plan.price_per_meal|floatformat:0 }}/meal</span>
+            </div>
+            <div class="small text-muted mt-1">{{ plan.total_meals }} meals • {{ plan.meals_per_day }} meal{{ plan.meals_per_day|pluralize }}/day • {{ plan.duration_days }} days</div>
+          </div>
+
+          <div class="small text-muted mb-4"><strong>Sample Menu:</strong> {{ plan.sample_menu_summary }}</div>
+
+          {% if user.is_authenticated %}
+            <button type="button" class="btn btn-fv mt-auto py-2 fw-bold" data-bs-toggle="modal" data-bs-target="#mpModal{{ plan.id }}">
+              Subscribe to {{ plan.name }}
+            </button>
+          {% else %}
+            <a href="{% url 'accounts:login' %}?next={% url 'loyalty:mealpass' %}" class="btn btn-fv-outline mt-auto py-2 fw-bold">Login to Subscribe</a>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if user.is_authenticated %}
+        <div class="modal fade" id="mpModal{{ plan.id }}" tabindex="-1">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0">
+              <div class="modal-header">
+                <h5 class="modal-title fw-bold">Start {{ plan.name }} (₹{{ plan.price|floatformat:0 }})</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="plan_id" value="{{ plan.id }}">
+                <div class="modal-body">
+                  <div class="mb-3">
+                    <label class="form-label small fw-semibold">Start Date *</label>
+                    <input type="date" name="start_date" min="{{ tomorrow_iso }}" value="{{ tomorrow_iso }}" class="form-control" required>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label small fw-semibold">Preferred Meal Slot</label>
+                    <select name="preferred_slot" class="form-select">
+                      <option value="LUNCH">Lunch (12:30 PM – 1:30 PM)</option>
+                      <option value="DINNER">Dinner (7:30 PM – 8:30 PM)</option>
+                    </select>
+                  </div>
+                  {% if addresses %}
+                    <div class="mb-3">
+                      <label class="form-label small fw-semibold">Delivery Address</label>
+                      <select name="address_id" class="form-select">
+                        {% for addr in addresses %}
+                          <option value="{{ addr.id }}">{{ addr.label }} — {{ addr.address_line1 }}, {{ addr.city }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                  {% endif %}
+                  <div>
+                    <label class="form-label small fw-semibold">Notes (Optional)</label>
+                    <input type="text" name="delivery_notes" class="form-control" placeholder="Less oil, call on arrival...">
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                  <button type="submit" class="btn btn-fv px-4">Activate MealPass</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  <!-- Active & Past Subscriptions -->
+  {% if my_subs %}
+    <h3 class="font-display mb-3">My MealPass Subscriptions</h3>
+    <div class="d-flex flex-column gap-4">
+      {% for sub in my_subs %}
+        <div class="fv-card p-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+              <div class="d-flex align-items-center gap-2">
+                <strong>{{ sub.subscription_code }}</strong>
+                <span class="badge {% if sub.status == 'ACTIVE' %}bg-success{% elif sub.status == 'PAUSED' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ sub.get_status_display }}</span>
+              </div>
+              <h5 class="fw-bold mb-0 mt-1">{{ sub.plan.name }}</h5>
+              <div class="small text-muted">{{ sub.start_date|date:"M d" }} – {{ sub.end_date|date:"M d, Y" }} • {{ sub.meals_remaining }} meals remaining • ₹{{ sub.total_paid_snapshot|floatformat:0 }}</div>
+            </div>
+
+            <form method="post" action="{% url 'loyalty:mealpass_toggle' sub.id %}">
+              {% csrf_token %}
+              {% if sub.status == 'ACTIVE' %}
+                <input type="hidden" name="action" value="pause">
+                <button class="btn btn-outline-warning text-dark btn-sm px-3 fw-semibold"><i class="bi bi-pause-circle me-1"></i>Pause Plan</button>
+              {% elif sub.status == 'PAUSED' %}
+                <input type="hidden" name="action" value="resume">
+                <button class="btn btn-success btn-sm px-3 fw-semibold"><i class="bi bi-play-circle me-1"></i>Resume Plan</button>
+              {% endif %}
+            </form>
+          </div>
+
+          <div class="row g-2">
+            {% for e in sub.schedule_entries.all|slice:":7" %}
+              <div class="col-md-6 col-lg-4">
+                <div class="border rounded-3 p-2 small bg-light d-flex justify-content-between align-items-center gap-2">
+                  <div>
+                    <div class="fw-bold">{{ e.scheduled_date|date:"D, M d" }} • {{ e.meal_slot }}</div>
+                    <div class="text-muted">{{ e.dish_summary }}</div>
+                  </div>
+                  <span class="badge {% if e.status == 'PAUSED' %}bg-warning text-dark{% elif e.status == 'DELIVERED' %}bg-success{% else %}bg-primary-subtle text-primary{% endif %}">{{ e.get_status_display }}</span>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

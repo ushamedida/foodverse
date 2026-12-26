@@ -1,0 +1,213 @@
+{% extends 'base.html' %}
+{% block title %}FOODVERSE — Your Restaurant. Your Food. Your Experience.{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="fv-hero py-5">
+  <div class="container py-lg-4">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-7">
+        <span class="badge bg-white text-dark border shadow-sm rounded-pill px-3 py-2 mb-3 fw-semibold">
+          <i class="bi bi-patch-check-fill text-success me-1"></i>
+          {% if restaurant and restaurant.is_accepting_orders %}
+            Kitchen Open • Avg. {{ restaurant.estimated_prep_minutes }} mins
+          {% else %}
+            Single-Restaurant Flagship Experience
+          {% endif %}
+        </span>
+        <h1 class="display-4 font-display fw-normal lh-1 mb-3">
+          Crafted Flavours, <span style="color:var(--fv-primary);">Directly</span> From Our Kitchen.
+        </h1>
+        <p class="lead text-muted mb-4">
+          <strong>FOODVERSE</strong> — <em>{{ brand_tagline }}</em> Zero aggregator markups, real-time kitchen tracking, and authentic Indian cuisine made fresh to order.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+          <a href="{% url 'menu:menu_list' %}" class="btn btn-fv btn-lg px-4 py-3">
+            <i class="bi bi-book me-2"></i>Explore Live Menu
+          </a>
+          <a href="{% url 'discovery:mystery_meal' %}" class="btn btn-dark btn-lg px-4 py-3 rounded-4 fw-semibold">
+            <i class="bi bi-dice-5 text-warning me-2"></i>MysteryMeal
+          </a>
+          <a href="{% url 'discovery:food_rescue' %}" class="btn btn-outline-success btn-lg px-4 py-3 rounded-4 fw-semibold">
+            <i class="bi bi-recycle me-2"></i>FoodRescue Deals
+          </a>
+        </div>
+
+        <div class="row g-3 mt-4 pt-2">
+          <div class="col-4">
+            <div class="fw-bold fs-4">₹{{ restaurant.free_delivery_above|floatformat:0|default:"499" }}+</div>
+            <div class="small text-muted">Free Delivery</div>
+          </div>
+          <div class="col-4">
+            <div class="fw-bold fs-4">{{ restaurant.estimated_prep_minutes|default:"25" }} min</div>
+            <div class="small text-muted">Fresh Prep</div>
+          </div>
+          <div class="col-4">
+            <div class="fw-bold fs-4">12 Smart</div>
+            <div class="small text-muted">Modules Roadmap</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="fv-hero-card p-4 p-lg-5">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="badge bg-warning text-dark rounded-pill px-3 py-1 fw-bold">Live Kitchen</span>
+            <i class="bi bi-stars fs-4 text-warning"></i>
+          </div>
+          <h3 class="font-display mb-2">Direct Ordering Advantages</h3>
+          <p class="text-white-50 small mb-4">Unlike multi-vendor apps, every order connects straight to our chefs.</p>
+          <ul class="list-unstyled d-flex flex-column gap-3 mb-4">
+            <li class="d-flex gap-3 align-items-start">
+              <span class="badge bg-success-subtle text-success rounded-circle p-2"><i class="bi bi-check-lg"></i></span>
+              <div><strong>Live 6-Stage Tracking</strong><div class="small text-white-50">From Placed to Confirmed, Preparing, Ready & Delivered.</div></div>
+            </li>
+            <li class="d-flex gap-3 align-items-start">
+              <span class="badge bg-warning-subtle text-warning rounded-circle p-2"><i class="bi bi-shield-check"></i></span>
+              <div><strong>Server-Validated Pricing</strong><div class="small text-white-50">Transparent GST, zero hidden platform fees, sandbox online & COD payments.</div></div>
+            </li>
+            <li class="d-flex gap-3 align-items-start">
+              <span class="badge bg-info-subtle text-info rounded-circle p-2"><i class="bi bi-phone"></i></span>
+              <div><strong>Mobile-First & API Ready</strong><div class="small text-white-50">Backed by a versioned Django REST API built for web & future Android app.</div></div>
+            </li>
+          </ul>
+          <a href="{% url 'orders:order_history' %}" class="btn btn-light w-100 rounded-3 fw-bold">
+            Track My Orders <i class="bi bi-arrow-right ms-1"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Browse by Category -->
+<section class="container py-5">
+  <div class="d-flex justify-content-between align-items-end mb-4">
+    <div>
+      <span class="text-uppercase small fw-bold" style="color:var(--fv-primary);">Fresh Categories</span>
+      <h2 class="font-display mb-0">What are you craving today?</h2>
+    </div>
+    <a href="{% url 'menu:menu_list' %}" class="btn btn-link fw-bold text-decoration-none" style="color:var(--fv-primary);">
+      View All <i class="bi bi-arrow-right"></i>
+    </a>
+  </div>
+  <div class="row g-3">
+    {% for cat in categories %}
+      <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+        <a href="{% url 'menu:menu_list' %}?category={{ cat.slug }}" class="fv-category-card text-center">
+          <span class="fv-category-icon"><i class="bi {{ cat.icon_class }}"></i></span>
+          <span class="fw-bold small">{{ cat.name }}</span>
+        </a>
+      </div>
+    {% empty %}
+      <div class="col-12">
+        <div class="fv-card p-4 text-center text-muted">Categories will appear once seed data is loaded.</div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Featured / Chef's Signature Dishes -->
+{% if featured_items %}
+<section class="container pb-5">
+  <div class="d-flex justify-content-between align-items-end mb-4">
+    <div>
+      <span class="text-uppercase small fw-bold" style="color:var(--fv-primary);">Chef's Signatures</span>
+      <h2 class="font-display mb-0">Featured Dishes</h2>
+    </div>
+    <a href="{% url 'menu:menu_list' %}" class="btn btn-fv-outline btn-sm rounded-pill px-3">Full Menu</a>
+  </div>
+  <div class="row g-4">
+    {% for item in featured_items %}
+      <div class="col-sm-6 col-lg-4">
+        {% include 'includes/_dish_card.html' with item=item %}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Bestsellers -->
+{% if bestsellers %}
+<section class="container pb-5">
+  <div class="d-flex justify-content-between align-items-end mb-4">
+    <div>
+      <span class="text-uppercase small fw-bold text-warning">Customer Favorites</span>
+      <h2 class="font-display mb-0">Most Ordered Bestsellers</h2>
+    </div>
+  </div>
+  <div class="row g-4">
+    {% for item in bestsellers %}
+      <div class="col-sm-6 col-lg-3">
+        {% include 'includes/_dish_card.html' with item=item %}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Smart Modules Architecture Preview -->
+<section class="py-5" style="background: #fff5e9; border-top:1px solid var(--fv-border); border-bottom:1px solid var(--fv-border);">
+  <div class="container">
+    <div class="text-center max-w-2xl mx-auto mb-5">
+      <span class="badge bg-dark text-warning rounded-pill px-3 py-2 mb-2">12 Smart Modules</span>
+      <h2 class="font-display mb-2">Built to Grow Into Your Complete Dining OS</h2>
+      <p class="text-muted mb-0">Phase 1 core ordering is live now. Here is the phased rollout of FOODVERSE's 12 smart experiences.</p>
+    </div>
+    <div class="row g-4">
+      {% for group_name, icon, modules in smart_modules %}
+        <div class="col-md-6 col-lg-3">
+          <div class="fv-card p-4 h-100">
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <span class="fv-category-icon mb-0" style="width:40px;height:40px;font-size:1.1rem;"><i class="bi {{ icon }}"></i></span>
+              <h6 class="fw-bold mb-0">{{ group_name }}</h6>
+            </div>
+            <ul class="list-unstyled d-flex flex-column gap-3 mb-0 small">
+              {% for m_name, m_desc, m_phase in modules %}
+                <li>
+                  <div class="d-flex justify-content-between align-items-center">
+                    <strong>{{ m_name }}</strong>
+                    {% if m_phase == 'LIVE' %}
+                      <span class="badge bg-success">LIVE</span>
+                    {% else %}
+                      <span class="badge bg-light text-muted border">{{ m_phase }}</span>
+                    {% endif %}
+                  </div>
+                  <div class="text-muted">{{ m_desc }}</div>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Recent Reviews -->
+{% if recent_reviews %}
+<section class="container py-5">
+  <div class="text-center mb-4">
+    <span class="text-uppercase small fw-bold" style="color:var(--fv-primary);">Guest Love</span>
+    <h2 class="font-display">What Our Diners Say</h2>
+  </div>
+  <div class="row g-4">
+    {% for r in recent_reviews %}
+      <div class="col-md-4">
+        <div class="fv-card p-4 h-100">
+          <div class="text-warning mb-2">
+            {% for _ in "12345"|make_list %}
+              <i class="bi bi-star{% if forloop.counter <= r.rating %}-fill{% endif %}"></i>
+            {% endfor %}
+          </div>
+          <h6 class="fw-bold mb-1">{{ r.title|default:"Delicious meal!" }}</h6>
+          <p class="small text-muted mb-3">"{{ r.comment|truncatechars:140 }}"</p>
+          <div class="small fw-semibold">{{ r.user.get_full_name|default:r.user.username }}</div>
+          <div class="small text-muted">Ordered {{ r.menu_item.name }}</div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

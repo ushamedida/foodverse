@@ -1,0 +1,252 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ brand_name }} — {{ brand_tagline }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{% static 'css/foodverse.css' %}" rel="stylesheet">
+  {% block extra_css %}{% endblock %}
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+  <!-- Top Navigation -->
+  <nav class="navbar navbar-expand-lg fv-navbar sticky-top">
+    <div class="container">
+      <a class="navbar-brand fv-brand" href="{% url 'core:home' %}">
+        <span class="fv-brand-mark"><i class="bi bi-fire"></i></span>
+        <span>{{ brand_name }}</span>
+      </a>
+
+      <div class="d-flex align-items-center gap-2 d-lg-none">
+        {% if user.is_authenticated %}
+          <a href="{% url 'core:notifications' %}" class="btn btn-light position-relative rounded-circle" aria-label="Notifications">
+            <i class="bi bi-bell"></i>
+            {% if unread_notif_count > 0 %}
+              <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">{{ unread_notif_count }}</span>
+            {% endif %}
+          </a>
+        {% endif %}
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#fvNavbar">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+      </div>
+
+      <div class="collapse navbar-collapse" id="fvNavbar">
+        <ul class="navbar-nav me-auto ms-lg-3 gap-lg-1">
+          <li class="nav-item">
+            <a class="nav-link fv-nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'core:home' %}">Home</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link fv-nav-link {% if request.resolver_match.app_name == 'menu' %}active{% endif %}" href="{% url 'menu:menu_list' %}">Menu</a>
+          </li>
+          <li class="nav-item dropdown">
+            <a class="nav-link fv-nav-link dropdown-toggle {% if request.resolver_match.app_name == 'discovery' %}active{% endif %}" href="#" data-bs-toggle="dropdown">
+              <i class="bi bi-stars text-warning me-1"></i>Discover
+            </a>
+            <ul class="dropdown-menu shadow-sm border-0 rounded-3">
+              <li><a class="dropdown-item py-2" href="{% url 'discovery:mystery_meal' %}"><i class="bi bi-dice-5 text-warning me-2"></i><strong>MysteryMeal</strong> <span class="text-muted small">— Surprise pick</span></a></li>
+              <li><a class="dropdown-item py-2" href="{% url 'discovery:food_rescue' %}"><i class="bi bi-recycle text-success me-2"></i><strong>FoodRescue</strong> <span class="text-muted small">— Surplus deals</span></a></li>
+              <li><a class="dropdown-item py-2" href="{% url 'discovery:time2eat' %}"><i class="bi bi-alarm text-primary me-2"></i><strong>Time2Eat</strong> <span class="text-muted small">— Schedule order</span></a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item py-2" href="{% url 'experience:taste_profile' %}"><i class="bi bi-person-heart text-danger me-2"></i><strong>TasteProfile</strong> <span class="text-muted small">— For you</span></a></li>
+              <li><a class="dropdown-item py-2" href="{% url 'experience:foodbot' %}"><i class="bi bi-robot text-dark me-2"></i><strong>FoodBot</strong> <span class="text-muted small">— AI assistant</span></a></li>
+            </ul>
+          </li>
+          <li class="nav-item dropdown">
+            <a class="nav-link fv-nav-link dropdown-toggle {% if request.resolver_match.app_name == 'dining' %}active{% endif %}" href="#" data-bs-toggle="dropdown">
+              <i class="bi bi-shop text-primary me-1"></i>Dine-In
+            </a>
+            <ul class="dropdown-menu shadow-sm border-0 rounded-3">
+              <li><a class="dropdown-item py-2" href="{% url 'dining:scan2dine' %}"><i class="bi bi-qr-code-scan text-warning me-2"></i><strong>Scan2Dine</strong> <span class="text-muted small">— QR table order</span></a></li>
+              <li><a class="dropdown-item py-2" href="{% url 'dining:table_book' %}"><i class="bi bi-calendar2-check text-primary me-2"></i><strong>TableBook</strong> <span class="text-muted small">— Reserve table</span></a></li>
+              <li><a class="dropdown-item py-2" href="{% url 'dining:celebration_box' %}"><i class="bi bi-gift text-danger me-2"></i><strong>CelebrationBox</strong> <span class="text-muted small">— Events & cakes</span></a></li>
+            </ul>
+          </li>
+          <li class="nav-item dropdown">
+            <a class="nav-link fv-nav-link dropdown-toggle {% if request.resolver_match.app_name == 'loyalty' %}active{% endif %}" href="#" data-bs-toggle="dropdown">
+              <i class="bi bi-award text-warning me-1"></i>Rewards
+            </a>
+            <ul class="dropdown-menu shadow-sm border-0 rounded-3">
+              <li><a class="dropdown-item py-2" href="{% url 'loyalty:rewards' %}"><i class="bi bi-stars text-warning me-2"></i><strong>RewardLoop</strong> <span class="text-muted small">— Points & coupons</span></a></li>
+              <li><a class="dropdown-item py-2" href="{% url 'loyalty:mealpass' %}"><i class="bi bi-calendar-heart text-success me-2"></i><strong>MealPass</strong> <span class="text-muted small">— Subscriptions</span></a></li>
+            </ul>
+          </li>
+          {% if user.is_authenticated %}
+            <li class="nav-item">
+              <a class="nav-link fv-nav-link {% if request.resolver_match.url_name == 'order_history' %}active{% endif %}" href="{% url 'orders:order_history' %}">My Orders</a>
+            </li>
+          {% endif %}
+          <li class="nav-item">
+            <a class="nav-link fv-nav-link {% if request.resolver_match.url_name == 'help_support' %}active{% endif %}" href="{% url 'core:help_support' %}">Help & FAQ</a>
+          </li>
+          {% if user.is_authenticated and user.is_restaurant_staff %}
+            <li class="nav-item">
+              <a class="nav-link fv-nav-link text-danger fw-bold" href="{% url 'staff:dashboard' %}">
+                <i class="bi bi-kanban me-1"></i>Staff Console
+              </a>
+            </li>
+          {% endif %}
+        </ul>
+
+        <div class="d-flex align-items-center gap-2 mt-2 mt-lg-0">
+          {% if user.is_authenticated %}
+            <a href="{% url 'core:notifications' %}" class="btn btn-light position-relative rounded-pill d-none d-lg-inline-flex align-items-center" title="Notifications">
+              <i class="bi bi-bell"></i>
+              {% if unread_notif_count > 0 %}
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">{{ unread_notif_count }}</span>
+              {% endif %}
+            </a>
+
+            <a href="{% url 'orders:cart' %}" class="btn btn-fv-outline rounded-pill px-3 position-relative">
+              <i class="bi bi-bag-check me-1"></i>Cart
+              <span data-cart-badge class="badge rounded-pill bg-danger ms-1 {% if cart_count == 0 %}d-none{% endif %}">{{ cart_count }}</span>
+            </a>
+
+            <div class="dropdown">
+              <button class="btn btn-dark rounded-pill px-3 dropdown-toggle" data-bs-toggle="dropdown">
+                <i class="bi bi-person-circle me-1"></i>{{ user.first_name|default:user.username }}
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3">
+                <li><a class="dropdown-item" href="{% url 'accounts:profile' %}"><i class="bi bi-person me-2"></i>Profile & Addresses</a></li>
+                <li><a class="dropdown-item" href="{% url 'orders:order_history' %}"><i class="bi bi-clock-history me-2"></i>Order History</a></li>
+                <li><a class="dropdown-item" href="{% url 'core:notifications' %}"><i class="bi bi-bell me-2"></i>Notifications</a></li>
+                {% if user.is_restaurant_staff %}
+                  <li><hr class="dropdown-divider"></li>
+                  <li><a class="dropdown-item text-primary fw-semibold" href="{% url 'staff:dashboard' %}"><i class="bi bi-speedometer2 me-2"></i>Staff Order Console</a></li>
+                  <li><a class="dropdown-item" href="/admin/"><i class="bi bi-shield-lock me-2"></i>Django Admin</a></li>
+                {% endif %}
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                  <form method="post" action="{% url 'accounts:logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i>Sign Out</button>
+                  </form>
+                </li>
+              </ul>
+            </div>
+          {% else %}
+            <a href="{% url 'accounts:login' %}" class="btn btn-fv-outline rounded-pill px-3">Login</a>
+            <a href="{% url 'accounts:register' %}" class="btn btn-fv rounded-pill px-3">Join Now</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Active Scan2Dine Table Mode Banner -->
+  {% if active_dine_in_table %}
+    <div class="bg-dark text-white text-center py-2 small d-flex justify-content-center align-items-center gap-3">
+      <span><i class="bi bi-qr-code-scan text-warning me-1"></i><strong>Scan2Dine Active:</strong> Ordering for <strong class="text-warning">{{ active_dine_in_table }}</strong> (Zero delivery fee)</span>
+      <a href="{% url 'dining:clear_dine_in_table' %}" class="btn btn-outline-light btn-sm py-0 px-2 rounded-pill">Exit</a>
+    </div>
+  {% endif %}
+
+  <!-- Restaurant paused banner -->
+  {% if restaurant and not restaurant.is_accepting_orders %}
+    <div class="bg-warning text-dark text-center py-2 fw-semibold small">
+      <i class="bi bi-pause-circle me-1"></i>Our kitchen is temporarily paused and not accepting new orders right now. You can still browse the menu.
+    </div>
+  {% endif %}
+
+  <!-- Flash Messages -->
+  {% if messages %}
+    <div class="container mt-3">
+      {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show shadow-sm border-0 rounded-3" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <!-- Main Content -->
+  <main class="flex-grow-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Footer -->
+  <footer class="fv-footer mt-5 py-5">
+    <div class="container">
+      <div class="row g-4">
+        <div class="col-md-5">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="fv-brand-mark"><i class="bi bi-fire"></i></span>
+            <span class="h4 mb-0 text-white fw-bold">{{ brand_name }}</span>
+          </div>
+          <p class="text-warning small mb-2">{{ brand_tagline }}</p>
+          <p class="small text-secondary mb-0">
+            {% if restaurant %}{{ restaurant.description }}{% else %}Single-restaurant smart dining & ordering experience.{% endif %}
+          </p>
+        </div>
+        <div class="col-6 col-md-3">
+          <h6 class="text-white fw-bold mb-3">Quick Links</h6>
+          <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+            <li><a href="{% url 'menu:menu_list' %}">Explore Menu</a></li>
+            <li><a href="{% url 'orders:order_history' %}">Track Orders</a></li>
+            <li><a href="{% url 'core:help_support' %}">Help & FAQs</a></li>
+            {% if user.is_authenticated and user.is_restaurant_staff %}
+              <li><a href="{% url 'staff:dashboard' %}">Staff Console</a></li>
+            {% endif %}
+          </ul>
+        </div>
+        <div class="col-6 col-md-4">
+          <h6 class="text-white fw-bold mb-3">Visit Our Kitchen</h6>
+          {% if restaurant %}
+            <p class="small mb-1"><i class="bi bi-geo-alt text-warning me-2"></i>{{ restaurant.address_line }}, {{ restaurant.city }} - {{ restaurant.pincode }}</p>
+            <p class="small mb-1"><i class="bi bi-telephone text-warning me-2"></i>{{ restaurant.phone }}</p>
+            <p class="small mb-0"><i class="bi bi-clock text-warning me-2"></i>{{ restaurant.opening_time|time:"g:i A" }} – {{ restaurant.closing_time|time:"g:i A" }}</p>
+          {% endif %}
+        </div>
+      </div>
+      <hr class="border-secondary my-4">
+      <div class="d-flex flex-wrap justify-content-between small text-secondary">
+        <span>© {% now "Y" %} {{ brand_name }}. Single-Restaurant Platform.</span>
+        <span>Built with Django, DRF, MySQL & Bootstrap 5</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Mobile Bottom App Bar -->
+  <nav class="fv-mobile-nav d-lg-none" aria-label="Mobile Navigation">
+    <a href="{% url 'core:home' %}" class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}">
+      <i class="bi bi-house-door{% if request.resolver_match.url_name == 'home' %}-fill{% endif %}"></i>
+      <span>Home</span>
+    </a>
+    <a href="{% url 'menu:menu_list' %}" class="{% if request.resolver_match.app_name == 'menu' %}active{% endif %}">
+      <i class="bi bi-book{% if request.resolver_match.app_name == 'menu' %}-fill{% endif %}"></i>
+      <span>Menu</span>
+    </a>
+    <a href="{% url 'orders:cart' %}" class="{% if request.resolver_match.url_name == 'cart' %}active{% endif %}">
+      <i class="bi bi-bag-check{% if request.resolver_match.url_name == 'cart' %}-fill{% endif %}"></i>
+      <span>Cart</span>
+      <span data-cart-badge class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger {% if cart_count == 0 %}d-none{% endif %}" style="font-size:0.62rem;">{{ cart_count }}</span>
+    </a>
+    <a href="{% url 'orders:order_history' %}" class="{% if request.resolver_match.url_name == 'order_history' %}active{% endif %}">
+      <i class="bi bi-receipt"></i>
+      <span>Orders</span>
+    </a>
+    <a href="{% if user.is_authenticated %}{% url 'accounts:profile' %}{% else %}{% url 'accounts:login' %}{% endif %}" class="{% if request.resolver_match.app_name == 'accounts' %}active{% endif %}">
+      <i class="bi bi-person{% if request.resolver_match.app_name == 'accounts' %}-fill{% endif %}"></i>
+      <span>{% if user.is_authenticated %}Profile{% else %}Login{% endif %}</span>
+    </a>
+  </nav>
+
+  <!-- Toast Container (positioned clear of mobile bar & FoodBot button) -->
+  <div id="fv-toast-container" class="toast-container position-fixed top-0 end-0 p-3 mt-5" style="z-index: 1090;"></div>
+
+  {% if request.resolver_match.app_name != 'staff' and request.resolver_match.url_name != 'foodbot' %}
+    {% include 'includes/_foodbot_widget.html' %}
+  {% endif %}
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{% static 'js/foodverse.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

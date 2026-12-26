@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}Support Tickets — Staff Console{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="mb-4">
+    <a href="{% url 'staff:dashboard' %}" class="small text-decoration-none text-muted"><i class="bi bi-arrow-left me-1"></i>Back to Order Console</a>
+    <h1 class="font-display mb-0 mt-1">Customer Support Tickets</h1>
+  </div>
+
+  <div class="d-flex flex-column gap-3">
+    {% for t in tickets %}
+      <div class="fv-card p-4">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+          <div>
+            <span class="fw-bold">{{ t.ticket_number }}</span>
+            <span class="badge bg-light text-dark border ms-1">{{ t.get_category_display }}</span>
+            {% if t.order %}<span class="badge bg-info-subtle text-info ms-1">Order {{ t.order.order_number }}</span>{% endif %}
+          </div>
+          <span class="badge {% if t.status == 'RESOLVED' %}bg-success{% elif t.status == 'OPEN' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ t.get_status_display }}</span>
+        </div>
+        <h6 class="fw-bold mb-1">{{ t.subject }}</h6>
+        <p class="small text-muted mb-2">{{ t.message }}</p>
+        <div class="small text-secondary mb-3">From: {{ t.user.get_full_name|default:t.user.username }} ({{ t.user.email }}) • {{ t.created_at|date:"M d, g:i A" }}</div>
+
+        <form method="post" class="row g-2 align-items-end">
+          {% csrf_token %}
+          <input type="hidden" name="ticket_id" value="{{ t.id }}">
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Status</label>
+            <select name="status" class="form-select form-select-sm">
+              {% for code, label in status_choices %}
+                <option value="{{ code }}" {% if t.status == code %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-7">
+            <label class="form-label small fw-semibold mb-1">Reply to Customer</label>
+            <input type="text" name="staff_response" class="form-control form-control-sm" value="{{ t.staff_response }}" placeholder="Write resolution or update...">
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-fv btn-sm w-100">Update</button>
+          </div>
+        </form>
+      </div>
+    {% empty %}
+      <div class="fv-card p-5 text-center text-muted">No support tickets yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

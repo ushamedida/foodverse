@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% block title %}FoodRescue — Save Food, Save Money | {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <div class="rounded-4 p-4 p-lg-5 text-white mb-4" style="background: linear-gradient(135deg, #065f46, #16a34a);">
+    <div class="row align-items-center g-3">
+      <div class="col-lg-8">
+        <span class="badge bg-warning text-dark rounded-pill px-3 py-1 mb-2 fw-bold"><i class="bi bi-recycle me-1"></i>SMART MODULE 3 • ZERO WASTE</span>
+        <h1 class="font-display display-5 mb-2">FoodRescue — Save Food, Save Money</h1>
+        <p class="mb-0 text-white-50">Freshly prepared safe surplus batches from our kitchen at up to 50% off. Limited stock with live collection countdown timers.</p>
+      </div>
+      <div class="col-lg-4 text-lg-end">
+        <div class="d-inline-block bg-white bg-opacity-10 rounded-4 px-4 py-3 text-center">
+          <div class="display-5 fw-bold text-warning mb-0">{{ total_saved_options }}</div>
+          <div class="small">Portions Available Now</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    {% for r in listings %}
+      <div class="col-sm-6 col-lg-4">
+        <div class="fv-card fv-card-hover h-100 d-flex flex-column overflow-hidden border-success border-opacity-25">
+          <div class="fv-dish-img-wrap">
+            <img src="{{ r.menu_item.display_image }}" alt="{{ r.menu_item.name }}" loading="lazy"
+                 onerror="this.onerror=null;this.src='/static/img/dishes/default-dish.svg';">
+            <div class="fv-dish-badge-top d-flex gap-1">
+              <span class="badge bg-danger fw-bold shadow-sm">{{ r.discount_percent }}% OFF</span>
+              <span class="badge bg-success shadow-sm"><i class="bi bi-recycle me-1"></i>Rescue</span>
+            </div>
+            <span class="fv-dish-rating-pill bg-dark" data-countdown="{{ r.collection_deadline|date:'c' }}">
+              <i class="bi bi-stopwatch me-1 text-warning"></i><span>Calculating...</span>
+            </span>
+          </div>
+
+          <div class="p-3 d-flex flex-column flex-grow-1">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <div class="d-flex align-items-center gap-2">
+                <span class="diet-dot {% if r.menu_item.dietary_type == 'NON_VEG' %}non-veg{% elif r.menu_item.dietary_type == 'EGG' %}egg{% endif %}"></span>
+                <span class="small text-muted">{{ r.menu_item.category.name }}</span>
+              </div>
+              <span class="badge bg-warning-subtle text-dark border fw-bold">{{ r.quantity_available }} left</span>
+            </div>
+
+            <a href="{% url 'menu:dish_detail' slug=r.menu_item.slug %}" class="text-dark text-decoration-none">
+              <h5 class="fw-bold mb-1">{{ r.menu_item.name }}</h5>
+            </a>
+            <p class="small text-muted mb-2"><i class="bi bi-shield-check text-success me-1"></i>{{ r.safety_note }}</p>
+
+            <!-- Live Stock Bar -->
+            <div class="mb-3">
+              <div class="d-flex justify-content-between small text-muted mb-1">
+                <span>Claimed {{ r.sold_percent }}%</span>
+                <span>Before {{ r.collection_deadline|time:"g:i A" }}</span>
+              </div>
+              <div class="progress" style="height:6px;">
+                <div class="progress-bar bg-success" style="width: {{ r.sold_percent }}%;"></div>
+              </div>
+            </div>
+
+            <div class="mt-auto pt-2 border-top d-flex align-items-center justify-content-between gap-2">
+              <div>
+                <span class="fs-4 fw-bold text-success">₹{{ r.rescue_price|floatformat:0 }}</span>
+                <span class="text-muted text-decoration-line-through small ms-1">₹{{ r.original_price|floatformat:0 }}</span>
+                <div class="small text-success fw-semibold">Save ₹{{ r.savings_amount|floatformat:0 }}</div>
+              </div>
+
+              {% if user.is_authenticated %}
+                <form method="post" action="{% url 'discovery:claim_food_rescue' r.id %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="quantity" value="1">
+                  <button type="submit" class="btn btn-success fw-bold rounded-3 px-3 py-2">
+                    <i class="bi bi-lightning-fill me-1"></i>Rescue Now
+                  </button>
+                </form>
+              {% else %}
+                <a href="{% url 'accounts:login' %}?next={% url 'discovery:food_rescue' %}" class="btn btn-outline-success fw-bold rounded-3 px-3 py-2">Login</a>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    {% empty %}
+      <div class="col-12">
+        <div class="fv-card p-5 text-center">
+          <i class="bi bi-check2-circle display-4 text-success"></i>
+          <h4 class="font-display mt-3">Zero Surplus Right Now!</h4>
+          <p class="text-muted small mb-3">Our kitchen ran efficiently today. Check back later for fresh FoodRescue deals.</p>
+          <a href="{% url 'menu:menu_list' %}" class="btn btn-fv px-4">Explore Regular Menu</a>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function updateCountdowns() {
+    const now = Date.now();
+    document.querySelectorAll('[data-countdown]').forEach((el) => {
+      const target = new Date(el.dataset.countdown).getTime();
+      const diff = target - now;
+      const span = el.querySelector('span');
+      if (diff <= 0) {
+        span.textContent = 'Expired';
+        return;
+      }
+      const h = Math.floor(diff / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      span.textContent = `${h}h ${m}m ${s}s left`;
+    });
+  }
+  updateCountdowns();
+  setInterval(updateCountdowns, 1000);
+</script>
+{% endblock %}

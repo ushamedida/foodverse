@@ -1,0 +1,322 @@
+{% extends 'base.html' %}
+{% block title %}{{ item.name }} — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <nav aria-label="breadcrumb" class="mb-3 small">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{% url 'core:home' %}">Home</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'menu:menu_list' %}">Menu</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'menu:menu_list' %}?category={{ item.category.slug }}">{{ item.category.name }}</a></li>
+      <li class="breadcrumb-item active">{{ item.name }}</li>
+    </ol>
+  </nav>
+
+  <div class="row g-4 mb-5">
+    <div class="col-lg-6">
+      <div class="fv-card overflow-hidden position-relative rounded-4">
+        <img src="{{ item.display_image }}" alt="{{ item.name }}" class="w-100 rounded-4"
+             style="height:400px;object-fit:cover;"
+             onerror="this.onerror=null;this.src='/static/img/dishes/default-dish.svg';">
+        {% if not item.is_available %}
+          <div class="sold-out-overlay fs-5">Currently Sold Out</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="fv-card p-4 h-100 d-flex flex-column">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="diet-dot {% if item.dietary_type == 'NON_VEG' %}non-veg{% elif item.dietary_type == 'EGG' %}egg{% endif %}"></span>
+          <span class="small fw-semibold text-muted">{{ item.get_dietary_type_display }} • {{ item.category.name }}</span>
+          {% if item.is_bestseller %}<span class="badge bg-warning text-dark">Bestseller</span>{% endif %}
+        </div>
+
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <h1 class="font-display mb-2">{{ item.name }}</h1>
+          {% if user.is_authenticated %}
+            <form method="post" action="{% url 'experience:toggle_favorite' item.id %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm {% if is_favorite %}btn-danger{% else %}btn-outline-danger{% endif %} rounded-circle p-2" style="width:40px;height:40px;" title="Save to TasteProfile">
+                <i class="bi bi-heart{% if is_favorite %}-fill{% endif %}"></i>
+              </button>
+            </form>
+          {% endif %}
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-3 small">
+          <span class="fw-bold"><i class="bi bi-star-fill text-warning me-1"></i>{{ item.rating_avg }} ({{ item.rating_count }} review{{ item.rating_count|pluralize }})</span>
+          <span class="text-muted"><i class="bi bi-clock me-1"></i>~{{ item.prep_time_minutes }} min prep</span>
+          <span class="text-muted"><i class="bi bi-basket me-1"></i>{{ item.serving_size }}</span>
+          <span class="spice-chip"><i class="bi bi-fire"></i> {{ item.get_spice_level_display }}</span>
+        </div>
+
+        <p class="text-muted">{{ item.description|default:item.short_description }}</p>
+
+        <div class="d-flex align-items-baseline gap-2 mb-4">
+          <span class="display-6 fw-bold">₹{{ item.price|floatformat:2 }}</span>
+          {% if item.compare_at_price %}
+            <span class="text-muted text-decoration-line-through fs-5">₹{{ item.compare_at_price|floatformat:2 }}</span>
+            <span class="badge bg-danger">{{ item.discount_percent }}% OFF</span>
+          {% endif %}
+        </div>
+
+        {% if item.is_available %}
+          {% if user.is_authenticated %}
+            <form method="post" action="{% url 'orders:cart_add' %}" class="mt-auto" id="buildMyMealForm" data-base-price="{{ item.price }}">
+              {% csrf_token %}
+              <input type="hidden" name="menu_item_id" value="{{ item.id }}">
+
+              {% if customization_groups %}
+                <div class="mb-3 p-3 rounded-4 border bg-light">
+                  <div class="d-flex align-items-center gap-2 mb-2">
+                    <i class="bi bi-sliders2 text-warning fs-5"></i>
+                    <strong class="small text-uppercase">BuildMyMeal — Customize Your Dish</strong>
+                  </div>
+                  {% for grp in customization_groups %}
+                    <div class="mb-3 {% if forloop.last %}mb-0{% endif %}">
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold small">{{ grp.name }}</span>
+                        <span class="badge bg-white text-muted border" style="font-size:0.68rem;">
+                          {% if grp.is_required %}Required • {% endif %}{% if grp.selection_type == 'SINGLE' %}Pick 1{% else %}Up to {{ grp.max_selections }}{% endif %}
+                        </span>
+                      </div>
+                      <div class="d-flex flex-column gap-1">
+                        {% for opt in grp.options.all %}
+                          {% if opt.is_available %}
+                            <label class="d-flex justify-content-between align-items-center bg-white border rounded-3 px-3 py-2 small cursor-pointer">
+                              <span>
+                                {% if grp.selection_type == 'SINGLE' %}
+                                  <input type="radio" name="option_ids" value="{{ opt.id }}" data-extra-price="{{ opt.extra_price }}"
+                                         class="form-check-input me-2 fv-custom-opt" {% if opt.is_default %}checked{% endif %} {% if grp.is_required %}required{% endif %}>
+                                {% else %}
+                                  <input type="checkbox" name="option_ids" value="{{ opt.id }}" data-extra-price="{{ opt.extra_price }}"
+                                         class="form-check-input me-2 fv-custom-opt" {% if opt.is_default %}checked{% endif %}>
+                                {% endif %}
+                                {{ opt.name }}
+                              </span>
+                              <span class="fw-semibold {% if opt.extra_price > 0 %}text-success{% else %}text-muted{% endif %}">
+                                {% if opt.extra_price > 0 %}+₹{{ opt.extra_price|floatformat:0 }}{% else %}Free{% endif %}
+                              </span>
+                            </label>
+                          {% endif %}
+                        {% endfor %}
+                      </div>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% endif %}
+
+              <div class="row g-2 mb-3">
+                <div class="col-4 col-sm-3">
+                  <label class="form-label small fw-semibold mb-1">Qty</label>
+                  <input type="number" name="quantity" id="dishQtyInput" value="1" min="1" max="25" class="form-control">
+                </div>
+                <div class="col-8 col-sm-9">
+                  <label class="form-label small fw-semibold mb-1">Kitchen Instructions (Optional)</label>
+                  <input type="text" name="special_instructions" class="form-control" placeholder="Less oil, extra chutney, no onions...">
+                </div>
+              </div>
+              <button type="submit" class="btn btn-fv btn-lg w-100 py-3">
+                <i class="bi bi-bag-plus me-2"></i>Add to Cart • <span id="dynamicAddTotal">₹{{ item.price|floatformat:2 }}</span>
+              </button>
+            </form>
+          {% else %}
+            <a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-fv btn-lg w-100 mt-auto py-3">
+              Login to Order
+            </a>
+          {% endif %}
+        {% else %}
+          <button class="btn btn-secondary btn-lg w-100 mt-auto py-3" disabled>Currently Unavailable</button>
+        {% endif %}
+
+        <!-- Active FoodRescue Banner -->
+        {% if active_rescue %}
+          <div class="alert alert-success rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <i class="bi bi-recycle me-1"></i><strong>FoodRescue Deal!</strong> Grab this dish for <strong>₹{{ active_rescue.rescue_price|floatformat:0 }}</strong> ({{ active_rescue.discount_percent }}% OFF • {{ active_rescue.quantity_available }} left)
+            </div>
+            <a href="{% url 'discovery:food_rescue' %}" class="btn btn-success btn-sm rounded-pill">View Deal</a>
+          </div>
+        {% endif %}
+
+        <!-- FoodDNA Nutrition & Allergen Panel (Module 1) -->
+        {% if food_dna %}
+          <div class="mt-4 p-3 p-md-4 rounded-4 border bg-light">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-heart-pulse-fill text-danger fs-5"></i>
+                <h6 class="fw-bold mb-0">FoodDNA — Know Your Food</h6>
+              </div>
+              <span class="badge bg-dark text-warning">{{ food_dna.portion_weight_grams }}g serving</span>
+            </div>
+
+            <!-- Macros Grid -->
+            <div class="row g-2 text-center mb-3">
+              <div class="col-3">
+                <div class="bg-white rounded-3 p-2 border">
+                  <div class="fw-bold text-dark">{{ food_dna.calories_kcal }}</div>
+                  <div class="text-muted" style="font-size:0.72rem;">kcal</div>
+                </div>
+              </div>
+              <div class="col-3">
+                <div class="bg-white rounded-3 p-2 border">
+                  <div class="fw-bold text-success">{{ food_dna.protein_g }}g</div>
+                  <div class="text-muted" style="font-size:0.72rem;">Protein</div>
+                </div>
+              </div>
+              <div class="col-3">
+                <div class="bg-white rounded-3 p-2 border">
+                  <div class="fw-bold text-primary">{{ food_dna.carbs_g }}g</div>
+                  <div class="text-muted" style="font-size:0.72rem;">Carbs</div>
+                </div>
+              </div>
+              <div class="col-3">
+                <div class="bg-white rounded-3 p-2 border">
+                  <div class="fw-bold text-warning">{{ food_dna.fat_g }}g</div>
+                  <div class="text-muted" style="font-size:0.72rem;">Fat</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-3 small text-muted mb-3">
+              <span><strong>Fiber:</strong> {{ food_dna.fiber_g }}g</span>
+              <span><strong>Sugar:</strong> {{ food_dna.sugar_g }}g</span>
+              <span><strong>Sodium:</strong> {{ food_dna.sodium_mg }}mg</span>
+              <span><strong>Best within:</strong> {{ food_dna.shelf_life_hours }} hrs</span>
+            </div>
+
+            <div class="small mb-2">
+              <strong><i class="bi bi-list-ul me-1"></i>Ingredients:</strong>
+              <span class="text-muted">{{ food_dna.ingredients }}</span>
+            </div>
+
+            <div class="small mb-2">
+              <strong><i class="bi bi-exclamation-triangle me-1 text-warning"></i>Allergens:</strong>
+              {% if food_dna.allergens_list %}
+                {% for a in food_dna.allergens_list %}
+                  <span class="badge bg-danger-subtle text-danger border border-danger-subtle me-1">{{ a }}</span>
+                {% endfor %}
+              {% else %}
+                <span class="badge bg-success-subtle text-success">None reported</span>
+              {% endif %}
+            </div>
+
+            {% if food_dna.tags_list %}
+              <div class="d-flex flex-wrap gap-1 mb-2">
+                {% for tag in food_dna.tags_list %}
+                  <span class="badge bg-white text-dark border rounded-pill">{{ tag }}</span>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <div class="small text-muted pt-2 border-top">
+              <strong>Method:</strong> {{ food_dna.cooking_method }} • <strong>Medium:</strong> {{ food_dna.oil_type }}
+              {% if food_dna.preparation_notes %}<div class="mt-1 fst-italic">{{ food_dna.preparation_notes }}</div>{% endif %}
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Reviews Section -->
+  <div class="row g-4 mb-5">
+    <div class="col-lg-5">
+      <div class="fv-card p-4">
+        <h4 class="fw-bold mb-3">{% if user_review %}Update Your Review{% else %}Write a Review{% endif %}</h4>
+        {% if user.is_authenticated %}
+          <form method="post">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label small fw-semibold d-block">Your Rating</label>
+              <div class="star-rating-select">
+                {% for val in "54321"|make_list %}
+                  <input type="radio" id="star{{ val }}" name="rating" value="{{ val }}" {% if user_review and user_review.rating|stringformat:"s" == val %}checked{% elif not user_review and val == "5" %}checked{% endif %}>
+                  <label for="star{{ val }}" title="{{ val }} stars"><i class="bi bi-star-fill"></i></label>
+                {% endfor %}
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Title</label>
+              <input type="text" name="title" class="form-control" value="{{ user_review.title|default:'' }}" placeholder="Quick headline">
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Comment</label>
+              <textarea name="comment" rows="3" class="form-control" placeholder="How did it taste?">{{ user_review.comment|default:'' }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-fv w-100">Save Review</button>
+          </form>
+        {% else %}
+          <p class="small text-muted">Please <a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}">sign in</a> to rate and review this dish.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <h4 class="fw-bold mb-3">Customer Reviews ({{ reviews.count }})</h4>
+      <div class="d-flex flex-column gap-3">
+        {% for r in reviews %}
+          <div class="fv-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <div class="fw-bold small">
+                {{ r.user.get_full_name|default:r.user.username }}
+                {% if r.is_verified_purchase %}
+                  <span class="badge bg-success-subtle text-success ms-1"><i class="bi bi-patch-check-fill"></i> Verified</span>
+                {% endif %}
+              </div>
+              <span class="small text-muted">{{ r.created_at|date:"M d, Y" }}</span>
+            </div>
+            <div class="text-warning small mb-1">
+              {% for _ in "12345"|make_list %}
+                <i class="bi bi-star{% if forloop.counter <= r.rating %}-fill{% endif %}"></i>
+              {% endfor %}
+            </div>
+            {% if r.title %}<div class="fw-semibold small">{{ r.title }}</div>{% endif %}
+            <p class="small text-muted mb-0">{{ r.comment }}</p>
+          </div>
+        {% empty %}
+          <div class="fv-card p-4 text-center text-muted small">No reviews yet. Be the first to review {{ item.name }}!</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Related Dishes -->
+  {% if related_items %}
+    <h4 class="font-display mb-3">More From {{ item.category.name }}</h4>
+    <div class="row g-4">
+      {% for rel in related_items %}
+        <div class="col-sm-6 col-lg-3">
+          {% include 'includes/_dish_card.html' with item=rel %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Live BuildMyMeal dynamic price preview (final price strictly recomputed server-side!)
+  (function() {
+    const form = document.getElementById('buildMyMealForm');
+    if (!form) return;
+    const base = parseFloat(form.dataset.basePrice || '0');
+    const qtyEl = document.getElementById('dishQtyInput');
+    const totalEl = document.getElementById('dynamicAddTotal');
+
+    function recalc() {
+      let extra = 0;
+      form.querySelectorAll('.fv-custom-opt:checked').forEach(el => {
+        extra += parseFloat(el.dataset.extraPrice || '0');
+      });
+      const qty = Math.max(1, parseInt(qtyEl ? qtyEl.value : '1', 10) || 1);
+      totalEl.textContent = `₹${((base + extra) * qty).toFixed(2)}`;
+    }
+    form.querySelectorAll('.fv-custom-opt').forEach(el => el.addEventListener('change', recalc));
+    if (qtyEl) qtyEl.addEventListener('input', recalc);
+    recalc();
+  })();
+</script>
+{% endblock %}

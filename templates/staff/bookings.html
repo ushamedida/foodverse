@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% block title %}Bookings & QR Tables — Staff Console{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-lg-5 py-4">
+  <div class="mb-4">
+    <a href="{% url 'staff:dashboard' %}" class="small text-decoration-none text-muted"><i class="bi bi-arrow-left me-1"></i>Back to Order Console</a>
+    <h1 class="font-display mb-0 mt-1">Table Reservations, Celebrations & Scan2Dine QR</h1>
+  </div>
+
+  <div class="row g-4">
+    <!-- TableBook Reservations -->
+    <div class="col-lg-6">
+      <div class="fv-card p-4 h-100">
+        <h5 class="fw-bold mb-3"><i class="bi bi-calendar2-check text-primary me-2"></i>TableBook Reservations ({{ reservations.count }})</h5>
+        <div class="d-flex flex-column gap-3">
+          {% for r in reservations %}
+            <div class="border rounded-3 p-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong>{{ r.booking_code }} • {{ r.table.table_number }}</strong>
+                <span class="badge bg-dark">{{ r.get_status_display }}</span>
+              </div>
+              <div class="small text-muted mb-2">
+                {{ r.reservation_date|date:"M d" }} at {{ r.time_slot }} • {{ r.guest_count }} guests • {{ r.contact_name }} ({{ r.contact_phone }})
+              </div>
+              <form method="post" class="d-flex gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="kind" value="table">
+                <input type="hidden" name="booking_id" value="{{ r.id }}">
+                <select name="status" class="form-select form-select-sm">
+                  {% for code, label in table_statuses %}
+                    <option value="{{ code }}" {% if r.status == code %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-fv btn-sm px-3">Update</button>
+              </form>
+            </div>
+          {% empty %}
+            <div class="text-muted small">No table reservations yet.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- CelebrationBox Bookings -->
+    <div class="col-lg-6">
+      <div class="fv-card p-4 h-100">
+        <h5 class="fw-bold mb-3"><i class="bi bi-gift-fill text-danger me-2"></i>CelebrationBox Bookings ({{ celebrations.count }})</h5>
+        <div class="d-flex flex-column gap-3">
+          {% for b in celebrations %}
+            <div class="border rounded-3 p-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong>{{ b.booking_code }} • {{ b.package.name }}</strong>
+                <span class="badge bg-danger">{{ b.get_status_display }}</span>
+              </div>
+              <div class="small text-muted mb-1">
+                {{ b.event_date|date:"M d" }} at {{ b.event_time }} • {{ b.guest_count }} guests • ₹{{ b.package_price_snapshot|floatformat:0 }}
+              </div>
+              <div class="small mb-2">
+                {% if b.honoree_name %}<strong>For:</strong> {{ b.honoree_name }} • {% endif %}
+                {% if b.cake_message %}<strong>Cake:</strong> "{{ b.cake_message }}"{% endif %}
+              </div>
+              <form method="post" class="d-flex gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="kind" value="celebration">
+                <input type="hidden" name="booking_id" value="{{ b.id }}">
+                <select name="status" class="form-select form-select-sm">
+                  {% for code, label in celebration_statuses %}
+                    <option value="{{ code }}" {% if b.status == code %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-fv btn-sm px-3">Update</button>
+              </form>
+            </div>
+          {% empty %}
+            <div class="text-muted small">No celebration bookings yet.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Scan2Dine QR Links -->
+    <div class="col-12">
+      <div class="fv-card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold mb-0"><i class="bi bi-qr-code-scan text-warning me-2"></i>Scan2Dine Table QR Codes</h5>
+          <a href="{% url 'dining:scan2dine' %}" class="btn btn-sm btn-fv-outline">Open Printable QR Hub</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr><th>Table</th><th>Label</th><th>Zone</th><th>Capacity</th><th>QR Token</th><th class="text-end">Test</th></tr>
+            </thead>
+            <tbody>
+              {% for t in tables %}
+                <tr>
+                  <td class="fw-bold">{{ t.table_number }}</td>
+                  <td>{{ t.label }}</td>
+                  <td>{{ t.get_zone_display }}</td>
+                  <td>{{ t.capacity }}</td>
+                  <td><code>{{ t.qr_token }}</code></td>
+                  <td class="text-end"><a href="{% url 'dining:scan_table_qr' t.qr_token %}" class="btn btn-sm btn-outline-dark">Simulate Scan</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

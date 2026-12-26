@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+{% block title %}FoodRescue Stock Manager — Staff Console{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="mb-4">
+    <a href="{% url 'staff:dashboard' %}" class="small text-decoration-none text-muted"><i class="bi bi-arrow-left me-1"></i>Back to Order Console</a>
+    <h1 class="font-display mb-0 mt-1"><i class="bi bi-recycle text-success me-2"></i>FoodRescue Surplus Stock Manager</h1>
+  </div>
+
+  <!-- Create New Surplus Listing -->
+  <div class="fv-card p-4 mb-4">
+    <h5 class="fw-bold mb-3">List Fresh Surplus Batch</h5>
+    <form method="post" class="row g-3 align-items-end">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create">
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Dish</label>
+        <select name="menu_item_id" class="form-select" required>
+          {% for item in menu_items %}
+            <option value="{{ item.id }}">{{ item.name }} (Regular ₹{{ item.price|floatformat:0 }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small fw-semibold">Rescue ₹</label>
+        <input type="number" name="rescue_price" min="1" step="1" class="form-control" placeholder="149" required>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small fw-semibold">Quantity</label>
+        <input type="number" name="quantity" min="1" max="200" value="5" class="form-control" required>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small fw-semibold">Valid Hours</label>
+        <input type="number" name="valid_hours" min="1" max="24" value="4" class="form-control" required>
+      </div>
+      <div class="col-6 col-md-2">
+        <button type="submit" class="btn btn-success w-100 fw-bold">+ Publish</button>
+      </div>
+      <div class="col-12">
+        <input type="text" name="safety_note" class="form-control form-control-sm" placeholder="Optional safety note (e.g., Freshly made at 1 PM, sealed safely)">
+      </div>
+    </form>
+  </div>
+
+  <!-- Live Listings Table -->
+  <div class="fv-card overflow-hidden">
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Dish</th>
+            <th>Price</th>
+            <th>Remaining Stock</th>
+            <th>Deadline</th>
+            <th>Status</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in listings %}
+            <tr>
+              <td class="fw-semibold">{{ r.menu_item.name }}</td>
+              <td>
+                <span class="fw-bold text-success">₹{{ r.rescue_price|floatformat:0 }}</span>
+                <span class="text-muted text-decoration-line-through small">₹{{ r.original_price|floatformat:0 }}</span>
+                <span class="badge bg-danger-subtle text-danger ms-1">{{ r.discount_percent }}%</span>
+              </td>
+              <td>
+                <form method="post" class="d-flex gap-1 align-items-center" style="max-width:140px;">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="adjust_qty">
+                  <input type="hidden" name="listing_id" value="{{ r.id }}">
+                  <input type="number" name="quantity_available" value="{{ r.quantity_available }}" min="0" class="form-control form-control-sm">
+                  <button class="btn btn-outline-dark btn-sm">Set</button>
+                </form>
+              </td>
+              <td class="small">{{ r.collection_deadline|date:"M d, g:i A" }}</td>
+              <td>
+                <span class="badge {% if r.status == 'ACTIVE' %}bg-success{% elif r.status == 'PAUSED' %}bg-warning text-dark{% elif r.status == 'SOLD_OUT' %}bg-info text-dark{% else %}bg-secondary{% endif %}">
+                  {{ r.get_status_display }}
+                </span>
+              </td>
+              <td class="text-end">
+                {% if r.status == 'ACTIVE' or r.status == 'PAUSED' %}
+                  <form method="post" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="toggle_pause">
+                    <input type="hidden" name="listing_id" value="{{ r.id }}">
+                    <button class="btn btn-sm {% if r.status == 'ACTIVE' %}btn-outline-warning{% else %}btn-outline-success{% endif %}">
+                      {% if r.status == 'ACTIVE' %}Pause{% else %}Resume{% endif %}
+                    </button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No FoodRescue batches yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

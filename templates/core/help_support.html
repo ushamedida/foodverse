@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% block title %}Help & Support — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <div class="text-center mb-5">
+    <span class="badge bg-warning-subtle text-dark rounded-pill px-3 py-2 mb-2">We're here to help</span>
+    <h1 class="font-display">Help, FAQs & Support</h1>
+    <p class="text-muted">Quick answers about ordering, payments, and delivery — or raise a ticket straight to our team.</p>
+  </div>
+
+  <div class="row g-4">
+    <!-- FAQs -->
+    <div class="col-lg-7">
+      <h4 class="fw-bold mb-3"><i class="bi bi-question-circle text-warning me-2"></i>Frequently Asked Questions</h4>
+      <div class="accordion fv-card overflow-hidden" id="faqAccordion">
+        {% for faq in faqs %}
+          <div class="accordion-item border-0 border-bottom">
+            <h2 class="accordion-header">
+              <button class="accordion-button {% if not forloop.first %}collapsed{% endif %} fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq{{ faq.id }}">
+                <span class="badge bg-light text-muted border me-2 small">{{ faq.get_category_display }}</span>
+                {{ faq.question }}
+              </button>
+            </h2>
+            <div id="faq{{ faq.id }}" class="accordion-collapse collapse {% if forloop.first %}show{% endif %}" data-bs-parent="#faqAccordion">
+              <div class="accordion-body text-muted small">{{ faq.answer }}</div>
+            </div>
+          </div>
+        {% empty %}
+          <div class="p-4 text-muted text-center">No FAQs added yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Support Ticket Form -->
+    <div class="col-lg-5">
+      <div class="fv-card p-4">
+        <h4 class="fw-bold mb-3"><i class="bi bi-headset text-danger me-2"></i>Raise a Support Ticket</h4>
+        {% if user.is_authenticated %}
+          <form method="post">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Category</label>
+              <select name="category" class="form-select">
+                {% for val, label in ticket_categories %}
+                  <option value="{{ val }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            {% if user_orders %}
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Related Order (Optional)</label>
+                <select name="order_id" class="form-select">
+                  <option value="">-- None --</option>
+                  {% for o in user_orders %}
+                    <option value="{{ o.id }}">{{ o.order_number }} — ₹{{ o.total_amount }} ({{ o.get_status_display }})</option>
+                  {% endfor %}
+                </select>
+              </div>
+            {% endif %}
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Subject</label>
+              <input type="text" name="subject" class="form-control" placeholder="Brief summary of your issue" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Message</label>
+              <textarea name="message" rows="4" class="form-control" placeholder="Tell us how we can help..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-fv w-100 py-2">Submit Ticket</button>
+          </form>
+        {% else %}
+          <div class="text-center py-4">
+            <p class="text-muted small mb-3">Please sign in to submit a support ticket or track existing requests.</p>
+            <a href="{% url 'accounts:login' %}?next={% url 'core:help_support' %}" class="btn btn-fv px-4">Login to Continue</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- User's Existing Tickets -->
+  {% if user.is_authenticated and user_tickets %}
+    <div class="mt-5">
+      <h4 class="fw-bold mb-3">My Support Tickets</h4>
+      <div class="row g-3">
+        {% for t in user_tickets %}
+          <div class="col-md-6">
+            <div class="fv-card p-3 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-bold small text-muted">{{ t.ticket_number }}</span>
+                <span class="badge {% if t.status == 'RESOLVED' %}bg-success{% elif t.status == 'IN_PROGRESS' %}bg-primary{% elif t.status == 'CLOSED' %}bg-secondary{% else %}bg-warning text-dark{% endif %}">
+                  {{ t.get_status_display }}
+                </span>
+              </div>
+              <h6 class="fw-bold mb-1">{{ t.subject }}</h6>
+              <p class="small text-muted mb-2">{{ t.message }}</p>
+              {% if t.staff_response %}
+                <div class="p-2 rounded bg-light border-start border-3 border-success small">
+                  <strong>Restaurant Reply:</strong> {{ t.staff_response }}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

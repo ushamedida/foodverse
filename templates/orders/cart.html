@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}Your Cart — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <h1 class="font-display mb-4"><i class="bi bi-bag-check text-warning me-2"></i>Your Cart</h1>
+
+  {% if items %}
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <div class="fv-card p-3 p-md-4 d-flex flex-column gap-3">
+          {% for ci in items %}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 {% if not forloop.last %}pb-3 border-bottom{% endif %}">
+              <div class="d-flex align-items-center gap-3">
+                <img src="{{ ci.menu_item.display_image }}" alt="{{ ci.menu_item.name }}"
+                     class="rounded-3 flex-shrink-0" style="width:80px;height:68px;object-fit:cover;"
+                     onerror="this.onerror=null;this.src='/static/img/dishes/default-dish.svg';">
+                <div>
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="diet-dot {% if ci.menu_item.dietary_type == 'NON_VEG' %}non-veg{% elif ci.menu_item.dietary_type == 'EGG' %}egg{% endif %}"></span>
+                    <a href="{% url 'menu:dish_detail' slug=ci.menu_item.slug %}" class="fw-bold text-dark text-decoration-none">{{ ci.menu_item.name }}</a>
+                    {% if ci.is_food_rescue %}
+                      <span class="badge bg-success"><i class="bi bi-recycle me-1"></i>FoodRescue</span>
+                    {% endif %}
+                  </div>
+                  <div class="small text-muted">
+                    ₹{{ ci.unit_price }} each
+                    {% if ci.is_food_rescue and ci.rescue_listing %}
+                      <span class="text-decoration-line-through ms-1">₹{{ ci.rescue_listing.original_price }}</span>
+                      <span class="text-success fw-semibold ms-1">({{ ci.rescue_listing.discount_percent }}% OFF)</span>
+                    {% endif %}
+                  </div>
+                  {% if ci.customization_summary %}
+                    <div class="small text-primary"><i class="bi bi-sliders2 me-1"></i>{{ ci.customization_summary }}</div>
+                  {% endif %}
+                  {% if ci.special_instructions %}
+                    <div class="small text-warning"><i class="bi bi-chat-left-text me-1"></i>{{ ci.special_instructions }}</div>
+                  {% endif %}
+                  {% if not ci.menu_item.is_available %}
+                    <span class="badge bg-danger mt-1">Out of stock — please remove</span>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="d-flex align-items-center gap-3 ms-auto">
+                <div class="btn-group btn-group-sm" role="group">
+                  <form method="post" action="{% url 'orders:cart_update' ci.id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="dec">
+                    <button type="submit" class="btn btn-outline-secondary px-2">−</button>
+                  </form>
+                  <span class="btn btn-light disabled fw-bold px-3 text-dark">{{ ci.quantity }}</span>
+                  <form method="post" action="{% url 'orders:cart_update' ci.id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="inc">
+                    <button type="submit" class="btn btn-outline-secondary px-2">+</button>
+                  </form>
+                </div>
+
+                <div class="fw-bold text-end" style="min-width:78px;">₹{{ ci.line_total }}</div>
+
+                <form method="post" action="{% url 'orders:cart_remove' ci.id %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Remove"><i class="bi bi-trash3 fs-5"></i></button>
+                </form>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="mt-3">
+          <a href="{% url 'menu:menu_list' %}" class="btn btn-link text-decoration-none fw-semibold px-0" style="color:var(--fv-primary);">
+            <i class="bi bi-arrow-left me-1"></i>Continue Browsing Menu
+          </a>
+        </div>
+      </div>
+
+      <!-- Server-calculated Bill Summary -->
+      <div class="col-lg-4">
+        <div class="fv-card p-4 position-sticky" style="top:90px;">
+          <h5 class="fw-bold mb-3">Bill Summary</h5>
+          <div class="d-flex justify-content-between small mb-2">
+            <span class="text-muted">Item Subtotal</span>
+            <span class="fw-semibold">₹{{ totals.subtotal }}</span>
+          </div>
+          <div class="d-flex justify-content-between small mb-2">
+            <span class="text-muted">GST ({{ totals.tax_rate_percent }}%)</span>
+            <span class="fw-semibold">₹{{ totals.tax_amount }}</span>
+          </div>
+          <div class="d-flex justify-content-between small mb-2">
+            <span class="text-muted">Delivery Fee (Home Delivery)</span>
+            <span class="fw-semibold">
+              {% if totals.delivery_fee == 0 %}
+                <span class="text-success">FREE</span>
+              {% else %}
+                ₹{{ totals.delivery_fee }}
+              {% endif %}
+            </span>
+          </div>
+          {% if totals.delivery_fee > 0 %}
+            <div class="alert alert-warning py-2 px-3 small rounded-3 my-2">
+              Free delivery on orders above ₹{{ totals.free_delivery_above|floatformat:0 }}!
+            </div>
+          {% endif %}
+          <hr>
+          <div class="d-flex justify-content-between align-items-center mb-4">
+            <span class="fw-bold fs-5">Total (Delivery)</span>
+            <span class="fw-extrabold fs-4 text-dark">₹{{ totals.total_amount }}</span>
+          </div>
+          <div class="small text-muted mb-3">Self-pickup total: <strong>₹{{ pickup_totals.total_amount }}</strong> (no delivery fee)</div>
+
+          <a href="{% url 'orders:checkout' %}" class="btn btn-fv btn-lg w-100 py-3">
+            Proceed to Checkout <i class="bi bi-arrow-right ms-1"></i>
+          </a>
+          <div class="text-center small text-muted mt-3">
+            <i class="bi bi-shield-check text-success me-1"></i>Totals verified server-side at checkout
+          </div>
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <div class="fv-card p-5 text-center mx-auto" style="max-width:520px;">
+      <i class="bi bi-bag-x display-3 text-muted"></i>
+      <h3 class="font-display mt-3">Your cart is empty</h3>
+      <p class="text-muted small mb-4">Explore our freshly cooked biryanis, curries, tandoori starters, and desserts.</p>
+      <a href="{% url 'menu:menu_list' %}" class="btn btn-fv btn-lg px-4">Browse Menu</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

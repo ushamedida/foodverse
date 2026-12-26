@@ -1,0 +1,19 @@
+{% if status == 'PLACED' %}
+  <span class="badge rounded-pill bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Placed</span>
+{% elif status == 'CONFIRMED' %}
+  <span class="badge rounded-pill bg-primary"><i class="bi bi-check2-circle me-1"></i>Confirmed</span>
+{% elif status == 'PREPARING' %}
+  <span class="badge rounded-pill" style="background:#e85d04;"><i class="bi bi-fire me-1"></i>Preparing</span>
+{% elif status == 'READY' %}
+  <span class="badge rounded-pill bg-success"><i class="bi bi-bag-check me-1"></i>Ready</span>
+{% elif status == 'OUT_FOR_DELIVERY' %}
+  <span class="badge rounded-pill bg-info text-dark"><i class="bi bi-bicycle me-1"></i>Out for Delivery</span>
+{% elif status == 'COMPLETED' %}
+  <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-all me-1"></i>Completed</span>
+{% elif status == 'CANCELLED' %}
+  <span class="badge rounded-pill bg-secondary"><i class="bi bi-x-circle me-1"></i>Cancelled</span>
+{% elif status == 'REJECTED' %}
+  <span class="badge rounded-pill bg-danger"><i class="bi bi-slash-circle me-1"></i>Rejected</span>
+{% else %}
+  <span class="badge rounded-pill bg-light text-dark">{{ status }}</span>
+{% endif %}

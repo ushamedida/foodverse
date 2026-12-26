@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% block title %}TasteProfile — My Food Preferences | {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <div class="mb-4">
+    <span class="badge bg-danger-subtle text-danger rounded-pill px-3 py-1 mb-2"><i class="bi bi-person-heart me-1"></i>SMART MODULE 5</span>
+    <h1 class="font-display mb-1">TasteProfile — My Food Preferences</h1>
+    <p class="text-muted mb-0">Tell FOODVERSE what you love (and avoid). We personalize your recommendations and FoodBot suggestions instantly.</p>
+  </div>
+
+  <div class="row g-4 mb-5">
+    <!-- Preference Form -->
+    <div class="col-lg-5">
+      <div class="fv-card p-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-sliders text-warning me-2"></i>Your Palate Settings</h5>
+        <form method="post">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Dietary Preference</label>
+            <select name="dietary_preference" class="form-select">
+              {% for code, label in dietary_choices %}
+                <option value="{{ code }}" {% if profile.dietary_preference == code %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Preferred Spice Level</label>
+            <select name="spice_preference" class="form-select">
+              {% for code, label in spice_choices %}
+                <option value="{{ code }}" {% if profile.spice_preference == code %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Comfort Budget per Dish (₹ Optional)</label>
+            <input type="number" name="preferred_max_budget" class="form-control" min="50" step="10"
+                   value="{% if profile.preferred_max_budget %}{{ profile.preferred_max_budget|floatformat:0 }}{% endif %}"
+                   placeholder="e.g., 300">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Allergens to Avoid (comma-separated)</label>
+            <input type="text" name="avoid_allergens" class="form-control" value="{{ profile.avoid_allergens }}"
+                   placeholder="e.g., Dairy, Tree Nuts, Gluten">
+            <div class="form-text small">Matched against FoodDNA allergen profiles automatically.</div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label small fw-semibold d-block">Favorite Categories</label>
+            <div class="d-flex flex-wrap gap-2">
+              {% for cat in categories %}
+                <input type="checkbox" class="btn-check" name="preferred_categories" value="{{ cat.id }}"
+                       id="cat{{ cat.id }}" {% if cat.id in selected_cat_ids %}checked{% endif %}>
+                <label class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3" for="cat{{ cat.id }}">{{ cat.name }}</label>
+              {% endfor %}
+            </div>
+          </div>
+          <button type="submit" class="btn btn-fv w-100 py-2 fw-bold">Save TasteProfile</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Personalized Recommendations -->
+    <div class="col-lg-7">
+      <h4 class="font-display mb-3"><i class="bi bi-stars text-warning me-1"></i>Picked Just For You</h4>
+      <div class="row g-3">
+        {% for rec in recommendations %}
+          <div class="col-sm-6">
+            <div class="fv-card p-3 h-100 d-flex flex-column">
+              <div class="d-flex gap-3 align-items-center mb-2">
+                <img src="{{ rec.item.display_image }}" alt="{{ rec.item.name }}"
+                     class="rounded-3 flex-shrink-0" style="width:72px;height:64px;object-fit:cover;"
+                     onerror="this.onerror=null;this.src='/static/img/dishes/default-dish.svg';">
+                <div class="flex-grow-1">
+                  <div class="d-flex align-items-center gap-1">
+                    <span class="diet-dot {% if rec.item.dietary_type == 'NON_VEG' %}non-veg{% elif rec.item.dietary_type == 'EGG' %}egg{% endif %}"></span>
+                    <a href="{% url 'menu:dish_detail' slug=rec.item.slug %}" class="fw-bold text-dark text-decoration-none small">{{ rec.item.name }}</a>
+                  </div>
+                  <div class="small fw-bold text-dark mt-1">₹{{ rec.item.price|floatformat:0 }}</div>
+                </div>
+              </div>
+              <div class="d-flex flex-wrap gap-1 mb-2">
+                {% for reason in rec.reasons %}
+                  <span class="badge bg-warning-subtle text-dark border" style="font-size:0.7rem;">{{ reason }}</span>
+                {% endfor %}
+              </div>
+              <div class="mt-auto d-flex gap-2">
+                <form method="post" action="{% url 'orders:cart_add' %}" data-ajax-cart class="flex-grow-1">
+                  {% csrf_token %}
+                  <input type="hidden" name="menu_item_id" value="{{ rec.item.id }}">
+                  <input type="hidden" name="quantity" value="1">
+                  <button class="btn btn-fv btn-sm w-100">Add to Cart</button>
+                </form>
+                <form method="post" action="{% url 'experience:toggle_favorite' rec.item.id %}">
+                  {% csrf_token %}
+                  <button class="btn btn-outline-danger btn-sm" title="Favorite"><i class="bi bi-heart"></i></button>
+                </form>
+              </div>
+            </div>
+          </div>
+        {% empty %}
+          <div class="col-12">
+            <div class="fv-card p-4 text-center text-muted small">No dishes matched your strict dietary/allergen filters. Try relaxing an allergen exclusion.</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Favorites -->
+  <h4 class="font-display mb-3"><i class="bi bi-heart-fill text-danger me-2"></i>Your Saved Favorites ({{ favorites.count }})</h4>
+  <div class="row g-3">
+    {% for fav in favorites %}
+      <div class="col-sm-6 col-lg-3">
+        {% include 'includes/_dish_card.html' with item=fav %}
+      </div>
+    {% empty %}
+      <div class="col-12">
+        <div class="fv-card p-4 text-center text-muted small">Tap the heart icon on any dish page to save your favorites here.</div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

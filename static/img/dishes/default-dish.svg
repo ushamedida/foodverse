@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff1e0"/>
+      <stop offset="100%" stop-color="#fed7aa"/>
+    </linearGradient>
+    <radialGradient id="plate" cx="50%" cy="45%" r="50%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f3e8d9"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="440" fill="url(#bg)"/>
+  <circle cx="320" cy="220" r="142" fill="rgba(232,93,4,0.08)"/>
+  <circle cx="320" cy="220" r="122" fill="url(#plate)" stroke="#e8c8a9" stroke-width="4"/>
+  <circle cx="320" cy="220" r="88" fill="#e85d04" opacity="0.9"/>
+  <circle cx="290" cy="198" r="16" fill="#fef3c7" opacity="0.85"/>
+  <circle cx="348" cy="212" r="14" fill="#fde68a" opacity="0.9"/>
+  <circle cx="315" cy="248" r="18" fill="#fef3c7" opacity="0.85"/>
+  <path d="M275 182 Q320 148 368 182" stroke="#16a34a" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <text x="320" y="395" text-anchor="middle" font-family="sans-serif" font-size="22" font-weight="700" fill="#9a3412">FOODVERSE KITCHEN</text>
+</svg>

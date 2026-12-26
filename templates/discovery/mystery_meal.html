@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% block title %}MysteryMeal — Surprise Ordering | {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5" style="max-width: 960px;">
+  <div class="text-center mb-4">
+    <span class="badge bg-dark text-warning rounded-pill px-3 py-2 mb-2"><i class="bi bi-stars me-1"></i>SMART MODULE 2</span>
+    <h1 class="font-display display-5 mb-2">MysteryMeal</h1>
+    <p class="text-muted mb-0">Can't decide what to eat? Set your budget, dietary & spice preference — we'll surprise you from our live kitchen menu!</p>
+  </div>
+
+  <!-- Filter & Spin Form -->
+  <form method="post" class="fv-card p-4 mb-4">
+    {% csrf_token %}
+    {% if picked_item %}<input type="hidden" name="exclude_id" value="{{ picked_item.id }}">{% endif %}
+    <div class="row g-3 align-items-end">
+      <div class="col-6 col-md-3">
+        <label class="form-label small fw-semibold">Max Budget (₹)</label>
+        <input type="number" name="max_budget" value="{{ max_budget }}" min="50" max="2000" step="10" class="form-control form-control-lg" required>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small fw-semibold">Dietary</label>
+        <select name="dietary" class="form-select form-select-lg">
+          <option value="">Surprise Me</option>
+          {% for code, label in dietary_choices %}
+            <option value="{{ code }}" {% if dietary == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small fw-semibold">Spice Level</label>
+        <select name="spice" class="form-select form-select-lg">
+          <option value="">Any Spice</option>
+          {% for code, label in spice_choices %}
+            <option value="{{ code }}" {% if spice == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small fw-semibold">Category</label>
+        <select name="category" class="form-select form-select-lg">
+          <option value="">All</option>
+          {% for cat in categories %}
+            <option value="{{ cat.slug }}" {% if category_slug == cat.slug %}selected{% endif %}>{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12">
+        <button type="submit" class="btn btn-fv btn-lg w-100 py-3 fw-bold">
+          <i class="bi bi-dice-5-fill me-2"></i>{% if picked_item %}Spin Again for Another Surprise!{% else %}Pick My MysteryMeal!{% endif %}
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <!-- Surprise Reveal Card -->
+  {% if picked_item %}
+    <div class="fv-card overflow-hidden border-2 border-warning shadow-lg mb-5" style="animation: fadeUp 0.45s ease;">
+      <div class="row g-0 align-items-center">
+        <div class="col-md-5">
+          <img src="{{ picked_item.display_image }}" alt="{{ picked_item.name }}"
+               class="w-100 h-100 rounded-start-4" style="min-height:280px;max-height:380px;object-fit:cover;"
+               onerror="this.onerror=null;this.src='/static/img/dishes/default-dish.svg';">
+        </div>
+        <div class="col-md-7 p-4 p-lg-5">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="badge bg-warning text-dark fw-bold"><i class="bi bi-magic me-1"></i>Your Surprise Pick!</span>
+            <span class="diet-dot {% if picked_item.dietary_type == 'NON_VEG' %}non-veg{% elif picked_item.dietary_type == 'EGG' %}egg{% endif %}"></span>
+            <span class="spice-chip"><i class="bi bi-fire"></i> {{ picked_item.get_spice_level_display }}</span>
+          </div>
+          <h2 class="font-display mb-2">{{ picked_item.name }}</h2>
+          <p class="text-muted mb-3">{{ picked_item.short_description }}</p>
+
+          {% if picked_item.food_dna %}
+            <div class="d-flex flex-wrap gap-2 mb-3 small">
+              <span class="badge bg-light text-dark border"><i class="bi bi-lightning-charge text-warning me-1"></i>{{ picked_item.food_dna.calories_kcal }} kcal</span>
+              <span class="badge bg-light text-dark border">Protein: {{ picked_item.food_dna.protein_g }}g</span>
+              <span class="badge bg-light text-dark border"><i class="bi bi-clock me-1"></i>~{{ picked_item.prep_time_minutes }} min</span>
+            </div>
+          {% endif %}
+
+          <div class="d-flex flex-wrap align-items-center gap-3 mt-4">
+            <div class="display-6 fw-bold mb-0">₹{{ picked_item.price|floatformat:0 }}</div>
+            {% if user.is_authenticated %}
+              <form method="post" action="{% url 'orders:cart_add' %}">
+                {% csrf_token %}
+                <input type="hidden" name="menu_item_id" value="{{ picked_item.id }}">
+                <input type="hidden" name="quantity" value="1">
+                <button type="submit" class="btn btn-fv btn-lg px-4">
+                  <i class="bi bi-bag-plus me-1"></i>Add to Cart
+                </button>
+              </form>
+            {% else %}
+              <a href="{% url 'accounts:login' %}?next={% url 'discovery:mystery_meal' %}" class="btn btn-fv btn-lg px-4">Login to Order</a>
+            {% endif %}
+            <a href="{% url 'menu:dish_detail' slug=picked_item.slug %}" class="btn btn-fv-outline px-3">View FoodDNA</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Recent Picks History -->
+  {% if recent_picks %}
+    <h5 class="fw-bold mb-3"><i class="bi bi-clock-history me-2"></i>Your Recent Mystery Picks</h5>
+    <div class="row g-3">
+      {% for pick in recent_picks %}
+        <div class="col-6 col-md-4">
+          <a href="{% url 'menu:dish_detail' slug=pick.menu_item.slug %}" class="fv-card p-3 d-block text-decoration-none text-dark h-100">
+            <div class="fw-bold small">{{ pick.menu_item.name }}</div>
+            <div class="small text-muted">₹{{ pick.menu_item.price|floatformat:0 }} • Budget ≤₹{{ pick.max_budget|floatformat:0 }}</div>
+            <div class="text-secondary" style="font-size:0.74rem;">{{ pick.created_at|timesince }} ago</div>
+          </a>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+<style>
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+</style>
+{% endblock %}

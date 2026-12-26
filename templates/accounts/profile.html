@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+{% block title %}My Profile — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <div class="row g-4">
+    <!-- Profile Summary & Edit -->
+    <div class="col-lg-5">
+      <div class="fv-card p-4">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <div class="rounded-circle bg-warning-subtle text-dark d-flex align-items-center justify-content-center fw-bold fs-4" style="width:58px;height:58px;">
+            {{ user.first_name|default:user.username|slice:":1"|upper }}
+          </div>
+          <div>
+            <h5 class="fw-bold mb-0">{{ user.get_full_name|default:user.username }}</h5>
+            <div class="small text-muted">{{ user.email }}</div>
+            <span class="badge bg-dark text-warning mt-1">{{ user.get_role_display }} • {{ recent_orders_count }} order{{ recent_orders_count|pluralize }}</span>
+          </div>
+        </div>
+
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <input type="hidden" name="form_type" value="profile">
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">First Name</label>
+              {{ profile_form.first_name }}
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Last Name</label>
+              {{ profile_form.last_name }}
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Phone</label>
+              {{ profile_form.phone }}
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Date of Birth</label>
+              {{ profile_form.date_of_birth }}
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Profile Picture</label>
+              {{ profile_form.avatar }}
+            </div>
+          </div>
+          <button type="submit" class="btn btn-fv w-100 mt-4">Save Profile Changes</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Saved Delivery Addresses -->
+    <div class="col-lg-7">
+      <div class="fv-card p-4 mb-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-geo-alt-fill text-danger me-2"></i>Saved Addresses</h5>
+        <div class="row g-3">
+          {% for addr in addresses %}
+            <div class="col-md-6">
+              <div class="border rounded-3 p-3 h-100 {% if addr.is_default %}border-warning bg-warning-subtle bg-opacity-25{% endif %}">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="badge bg-dark">{{ addr.get_label_display }}</span>
+                  {% if addr.is_default %}<span class="badge bg-success">Default</span>{% endif %}
+                </div>
+                <div class="fw-bold small">{{ addr.recipient_name }}</div>
+                <div class="small text-muted mb-2">{{ addr.formatted }}</div>
+                <div class="small text-muted mb-2"><i class="bi bi-telephone me-1"></i>{{ addr.phone }}</div>
+                <div class="d-flex gap-2">
+                  {% if not addr.is_default %}
+                    <form method="post" action="{% url 'accounts:set_default_address' addr.id %}">
+                      {% csrf_token %}
+                      <button class="btn btn-outline-success btn-sm">Set Default</button>
+                    </form>
+                  {% endif %}
+                  <form method="post" action="{% url 'accounts:delete_address' addr.id %}">
+                    {% csrf_token %}
+                    <button class="btn btn-outline-danger btn-sm">Delete</button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          {% empty %}
+            <div class="col-12 text-muted small">No addresses saved yet. Add one below for faster checkout.</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="fv-card p-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-plus-circle text-warning me-2"></i>Add New Delivery Address</h5>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="form_type" value="address">
+          <div class="row g-3">
+            <div class="col-sm-4">
+              <label class="form-label small fw-semibold">Label</label>
+              {{ address_form.label }}
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label small fw-semibold">Recipient Name *</label>
+              {{ address_form.recipient_name }}
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label small fw-semibold">Phone *</label>
+              {{ address_form.phone }}
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Address Line 1 *</label>
+              {{ address_form.address_line1 }}
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small fw-semibold">Address Line 2</label>
+              {{ address_form.address_line2 }}
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small fw-semibold">Landmark</label>
+              {{ address_form.landmark }}
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label small fw-semibold">City *</label>
+              {{ address_form.city }}
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label small fw-semibold">State *</label>
+              {{ address_form.state }}
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label small fw-semibold">Pincode *</label>
+              {{ address_form.pincode }}
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                {{ address_form.is_default }}
+                <label class="form-check-label small">Set as default delivery address</label>
+              </div>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-fv mt-3 px-4">Save Address</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
