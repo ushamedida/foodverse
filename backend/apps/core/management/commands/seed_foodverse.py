@@ -53,7 +53,7 @@ DISH_IMAGE_URLS = {
 
 
 def generate_dish_svgs():
-    out_dir = Path(settings.BASE_DIR) / 'static' / 'img' / 'dishes'
+    out_dir = Path(settings.STATICFILES_DIRS[0]) / 'img' / 'dishes'
     out_dir.mkdir(parents=True, exist_ok=True)
     for slug, (bg1, bg2, text_col, accent, label) in SVG_PALETTES.items():
         svg_path = out_dir / f'{slug}.svg'

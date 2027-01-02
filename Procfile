@@ -1,2 +1,2 @@
-release: python manage.py migrate --noinput && python manage.py seed_all
-web: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+release: python backend/manage.py migrate --noinput && python backend/manage.py seed_all
+web: gunicorn --chdir backend config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120

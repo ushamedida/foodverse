@@ -6,9 +6,12 @@ __pycache__/
 *$py.class
 db.sqlite3
 db.sqlite3-journal
-media/*
-!media/dishes/
+backend/db.sqlite3
+backend/db.sqlite3-journal
+frontend/media/*
+!frontend/media/dishes/
 staticfiles/
+backend/staticfiles/
 *.log
 .DS_Store
 Thumbs.db

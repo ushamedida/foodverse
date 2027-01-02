@@ -42,7 +42,7 @@ class FoodversePhase6AuditTests(TestCase):
             self.assertEqual(self.client.get(reverse(api_name)).status_code, 401)
 
     def test_postman_collection_is_valid_json(self):
-        collection_path = Path(settings.BASE_DIR) / 'docs' / 'FOODVERSE_API.postman_collection.json'
+        collection_path = Path(settings.BASE_DIR).parent / 'docs' / 'FOODVERSE_API.postman_collection.json'
         self.assertTrue(collection_path.exists())
         data = json.loads(collection_path.read_text(encoding='utf-8'))
         self.assertEqual(data['info']['schema'], 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json')
